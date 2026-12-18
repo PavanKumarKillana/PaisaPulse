@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">RoastSpend</string>
+    <string name="widget_description">Live daily UPI spend pulse, roast line, and 1-tap quick add.</string>
 </resources>

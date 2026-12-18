@@ -45,7 +45,8 @@ object HabitDetector {
         val latestNormLabel = normalizeLabel(latest.label)
         val latestCategory = latest.category
 
-        val matching = history.filter { tx ->
+        val allCandidates = history.filterNot { it.clientTxId == latest.clientTxId } + latest
+        val matching = allCandidates.filter { tx ->
             !tx.deleted &&
                 tx.transactionStatus == TransactionStatus.NORMAL &&
                 tx.spentAtMs in windowStartMs..latest.spentAtMs &&

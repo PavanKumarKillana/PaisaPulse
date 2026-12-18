@@ -28,6 +28,24 @@ interface TransactionDao {
     )
     fun observeTodaySpentPaise(startOfDayMs: Long): Flow<Long>
 
+    @Query(
+        """
+        SELECT COALESCE(SUM(amountPaise), 0) FROM transactions
+        WHERE deleted = 0 AND transactionStatus = 'NORMAL' AND spentAtMs >= :startOfDayMs
+        """
+    )
+    suspend fun getTodaySpentPaiseOnce(startOfDayMs: Long): Long
+
+    @Query(
+        """
+        SELECT * FROM transactions
+        WHERE deleted = 0 AND transactionStatus = 'NORMAL'
+          AND spentAtMs BETWEEN :sinceMs AND :untilMs
+        ORDER BY spentAtMs ASC
+        """
+    )
+    suspend fun getNormalTransactionsBetween(sinceMs: Long, untilMs: Long): List<TransactionEntity>
+
     @Query("SELECT * FROM transactions WHERE utr = :utr AND deleted = 0 LIMIT 1")
     suspend fun findByUtr(utr: String): TransactionEntity?
 
@@ -63,6 +81,39 @@ interface TransactionDao {
 
     @Query("UPDATE transactions SET userId = :newUserId WHERE userId = :oldUserId")
     suspend fun reassignUserId(oldUserId: String, newUserId: String)
+
+    @Query("UPDATE transactions SET userId = :newUserId")
+    suspend fun reassignAllToUserId(newUserId: String)
+
+    @Query("UPDATE transactions SET deleted = 1, updatedAtMs = :updatedAtMs WHERE clientTxId = :clientTxId")
+    suspend fun markDeleted(clientTxId: String, updatedAtMs: Long = System.currentTimeMillis())
+
+    @Query("SELECT * FROM transactions WHERE clientTxId = :clientTxId LIMIT 1")
+    suspend fun findByClientTxId(clientTxId: String): TransactionEntity?
+
+    @Query(
+        """
+        SELECT * FROM transactions
+        WHERE deleted = 0 AND transactionStatus = 'NORMAL'
+          AND spentAtMs >= :sinceMs
+        ORDER BY spentAtMs DESC
+        """
+    )
+    fun observeNormalTransactionsSince(sinceMs: Long): Flow<List<TransactionEntity>>
+
+    @Query(
+        """
+        UPDATE transactions
+        SET label = :label, category = :category, updatedAtMs = :updatedAtMs
+        WHERE clientTxId = :clientTxId
+        """
+    )
+    suspend fun updateLabelAndCategory(
+        clientTxId: String,
+        label: String,
+        category: String,
+        updatedAtMs: Long = System.currentTimeMillis()
+    )
 
     @Query("DELETE FROM transactions")
     suspend fun deleteAll()

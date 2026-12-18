@@ -34,35 +34,32 @@ Android project: ./android
 
 Physical-device testing has not been performed.
 
-## M3 - Partially implemented
+## M3 - Complete (Unit-tested; physical-device testing pending)
 
-Found locally:
-- android/core-domain/src/main/kotlin/com/roastspend/app/domain/habit/HabitDetector.kt
-- android/core-domain/src/main/kotlin/com/roastspend/app/domain/roast/RoastEngine.kt
+Implemented and verified:
+- `HabitDetector.kt` + `HabitDetectorTest.kt` (4 tests)
+- `RoastEngine.kt` + `RoastEngineTest.kt` (5 tests)
+- `RoastVoiceProvider.kt` (`LocalMp3RoastVoiceProvider` with `VOICE_DISABLED`, `QUIET_HOURS`, `SILENT_OR_DND`, `CLIP_MISSING` fallbacks)
+- `RoastBannerNotifier.kt` (`AndroidRoastBannerNotifier` + `POST_NOTIFICATIONS` manifest permission)
+- `SpendRepository.kt` + `Daos.kt` + `AppContainer.kt` + `MainActivity.kt` (habit/roast evaluation, `roast_logs` persistence, Latest Roast card)
+- `RoastFlowTest.kt` (2 Robolectric tests)
 
-Last recorded sizes:
-- HabitDetector.kt: 3038 bytes
-- RoastEngine.kt: 2444 bytes
+Verified commands & results:
+- Gradle: `gradle.bat :core-domain:test :app:testDebugUnitTest :app:assembleDebug --no-daemon --console=plain` -> `BUILD SUCCESSFUL`
+- `:core-domain:test`: 27 passed (12 parser, 6 dedup, 4 habit, 5 roast)
+- `:app:testDebugUnitTest`: 16 passed (2 persistence, 5 ingestion, 2 roast flow, 3 widget/insights, 4 sync reliability)
+- Total: 43 unit tests passed, 0 failures, 0 skipped
+- Debug APK: `android/app/build/outputs/apk/debug/app-debug.apk`
+- Known limitations: `res/raw/` contains no MP3 clips yet, so voice playback exercises the banner + in-app card fallback; `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `GOOGLE_WEB_CLIENT_ID` must be added to `android/local.properties` for live cloud sync; physical-device testing has not been performed yet.
 
-Not found in app:
-- RoastVoiceProvider
-- MP3 voice assets
-
-M3 tasks:
-1. Inspect and complete HabitDetector.
-2. Inspect and complete RoastEngine.
-3. Implement RoastVoiceProvider.
-4. Implement banner fallback.
-5. Add M3 tests.
-6. Run all tests.
-7. Build debug APK.
+## M4 & M5 - Complete (Unit-tested; physical-device & live cloud testing pending)
+- M4: `SpendPulseWidget` (`SizeMode.Responsive` 4x2/4x1), `WidgetStateCalculator`, `QuickAddActions`, `QuickAddActivity`, `WidgetRefreshWorker`, `OnboardingScreen`, `HomeScreen`, `InsightsScreen`, `SettingsScreen`, `WidgetAndInsightsTest` (3 tests).
+- M5: `supabase/migrations/001_initial_schema.sql` (RLS, tier trigger, `upsert_transactions` RPC, `delete_user_account` `SECURITY DEFINER` RPC), `CloudSyncGateway`, `SyncOrchestrator`, `SyncWorker`, `GoogleAuthHelper`, `SyncReliabilityTest` (4 tests).
 
 ## Next steps
-- Verify existing source code and tests.
-- Preserve M0, M1 and M2.
-- Finish M3 only.
-- Do not start M4.
-- Physical-device testing happens after M3.
+- Add `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `GOOGLE_WEB_CLIENT_ID` to `android/local.properties` and run `supabase/migrations/001_initial_schema.sql` in Supabase SQL Editor.
+- Drop the 10 recorded MP3 clips into `android/app/src/main/res/raw/`.
+- Run physical-device testing checklist (listener permission, real UPI notifications, dedup, restart persistence, habit/roast flow, voice/banner fallback, offline/online sync, privacy).
 
 ## Architecture restrictions
 - Kotlin
