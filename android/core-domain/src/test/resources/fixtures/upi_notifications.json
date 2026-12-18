@@ -1,0 +1,134 @@
+[
+  {
+    "id": "phonepe_bakery_utr",
+    "packageName": "com.phonepe.app",
+    "title": "Paid ₹120.00 to Sri Sai Bakery",
+    "text": "Paid ₹120.00 to Sri Sai Bakery via PhonePe. UPI Ref: 435218904512",
+    "bigText": null,
+    "postTimeMs": 1734528000000,
+    "expectedAmountPaise": 12000,
+    "expectedMerchant": "Sri Sai Bakery",
+    "expectedUtr": "435218904512"
+  },
+  {
+    "id": "gpay_end_of_string",
+    "packageName": "com.google.android.apps.nbu.paisa.user",
+    "title": "Ramesh Tea Stall",
+    "text": "You paid ₹45 to Ramesh Tea Stall",
+    "bigText": null,
+    "postTimeMs": 1734528020000,
+    "expectedAmountPaise": 4500,
+    "expectedMerchant": "Ramesh Tea Stall",
+    "expectedUtr": null
+  },
+  {
+    "id": "paytm_comma_decimal",
+    "packageName": "net.one97.paytm",
+    "title": "Payment Successful",
+    "text": "Paid Rs.1,250.50 to Swiggy. Ref No: 435218909988",
+    "bigText": null,
+    "postTimeMs": 1734528100000,
+    "expectedAmountPaise": 125050,
+    "expectedMerchant": "Swiggy",
+    "expectedUtr": "435218909988"
+  },
+  {
+    "id": "hdfc_sms_from_to",
+    "packageName": "com.google.android.apps.messaging",
+    "title": "VK-HDFCBK",
+    "text": "Amt Sent Rs.20.00 From HDFC Bank A/C *1234 To Tea Point On 18-12-26 Ref 435218901122",
+    "bigText": "Amt Sent Rs.20.00 From HDFC Bank A/C *1234 To Tea Point On 18-12-26 Ref 435218901122 Not You? Call 18002586161",
+    "postTimeMs": 1734528200000,
+    "expectedAmountPaise": 2000,
+    "expectedMerchant": "Tea Point",
+    "expectedUtr": "435218901122"
+  },
+  {
+    "id": "sbi_sms_trf_to",
+    "packageName": "com.samsung.android.messaging",
+    "title": "VM-SBIUPI",
+    "text": "Dear UPI user A/C X1234 debited by 85.0 on date 18Dec26 trf to Zomato Refno 435218907766",
+    "bigText": null,
+    "postTimeMs": 1734528300000,
+    "expectedAmountPaise": 8500,
+    "expectedMerchant": "Zomato",
+    "expectedUtr": "435218907766"
+  },
+  {
+    "id": "icici_sms_bare_upi",
+    "packageName": "com.google.android.apps.messaging",
+    "title": "JM-ICICIB",
+    "text": "ICICI Bank Acct XX567 debited for Rs 350.00 on 18-Dec-26; Uber India credited. UPI:435218903344",
+    "bigText": null,
+    "postTimeMs": 1734528400000,
+    "expectedAmountPaise": 35000,
+    "expectedMerchant": "Uber India",
+    "expectedUtr": "435218903344"
+  },
+  {
+    "id": "uncomma_4_digit",
+    "packageName": "com.phonepe.app",
+    "title": null,
+    "text": "Paid Rs 1250.00 to FreshMart via PhonePe",
+    "bigText": null,
+    "postTimeMs": 1734528500000,
+    "expectedAmountPaise": 125000,
+    "expectedMerchant": "FreshMart",
+    "expectedUtr": null
+  },
+  {
+    "id": "uncomma_5_digit",
+    "packageName": "net.one97.paytm",
+    "title": null,
+    "text": "Paid Rs.12500 to Rent Owner",
+    "bigText": null,
+    "postTimeMs": 1734528600000,
+    "expectedAmountPaise": 1250000,
+    "expectedMerchant": "Rent Owner",
+    "expectedUtr": null
+  },
+  {
+    "id": "indian_lakh_format",
+    "packageName": "com.google.android.apps.messaging",
+    "title": "HDFCBK",
+    "text": "Sent Rs 1,00,000.00 to Landlord via UPI Ref 435218900001",
+    "bigText": null,
+    "postTimeMs": 1734528700000,
+    "expectedAmountPaise": 10000000,
+    "expectedMerchant": "Landlord",
+    "expectedUtr": "435218900001"
+  },
+  {
+    "id": "vpa_plain",
+    "packageName": "in.org.npci.upiapp",
+    "title": null,
+    "text": "Paid ₹50 to ramesh@ybl",
+    "bigText": null,
+    "postTimeMs": 1734528800000,
+    "expectedAmountPaise": 5000,
+    "expectedMerchant": "ramesh@ybl",
+    "expectedUtr": null
+  },
+  {
+    "id": "vpa_phone_masked",
+    "packageName": "com.google.android.apps.nbu.paisa.user",
+    "title": null,
+    "text": "You paid ₹75 to 9876543210@ybl",
+    "bigText": null,
+    "postTimeMs": 1734528900000,
+    "expectedAmountPaise": 7500,
+    "expectedMerchant": "******3210@ybl",
+    "expectedUtr": null
+  },
+  {
+    "id": "debit_with_cashback_footer",
+    "packageName": "net.one97.paytm",
+    "title": null,
+    "text": "Paid ₹99 to Metro Rail. Win cashback on next ride!",
+    "bigText": null,
+    "postTimeMs": 1734529000000,
+    "expectedAmountPaise": 9900,
+    "expectedMerchant": "Metro Rail",
+    "expectedUtr": null
+  }
+]
