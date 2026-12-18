@@ -15,15 +15,29 @@ sealed interface VoicePlaybackOutcome {
 }
 
 interface RoastVoiceProvider {
-    suspend fun playRoast(roast: RoastResult, prefs: UserPrefs): VoicePlaybackOutcome
+    suspend fun playRoast(
+        roast: RoastResult,
+        prefs: UserPrefs,
+        bypassCooldown: Boolean = false
+    ): VoicePlaybackOutcome
 }
 
 class LocalMp3RoastVoiceProvider(
     private val context: Context,
-    private val currentHourProvider: () -> Int = { LocalTime.now(ZoneId.systemDefault()).hour }
+    private val currentHourProvider: () -> Int = { LocalTime.now(ZoneId.systemDefault()).hour },
+    private val nowMsProvider: () -> Long = { System.currentTimeMillis() },
+    private val rawResIdResolver: ((String) -> Int)? = null,
+    private val mediaStarter: ((Int) -> Boolean)? = null
 ) : RoastVoiceProvider {
 
-    override suspend fun playRoast(roast: RoastResult, prefs: UserPrefs): VoicePlaybackOutcome {
+    @Volatile
+    private var lastPlayedAtMs: Long? = null
+
+    override suspend fun playRoast(
+        roast: RoastResult,
+        prefs: UserPrefs,
+        bypassCooldown: Boolean
+    ): VoicePlaybackOutcome {
         if (!prefs.voiceEnabled) {
             return VoicePlaybackOutcome.FallbackRequired("VOICE_DISABLED")
         }
@@ -37,18 +51,31 @@ class LocalMp3RoastVoiceProvider(
             return VoicePlaybackOutcome.FallbackRequired("SILENT_OR_DND")
         }
 
-        val resId = context.resources.getIdentifier(
-            roast.audioClipName,
-            "raw",
-            context.packageName
-        )
+        val nowMs = nowMsProvider()
+        val prevPlayed = lastPlayedAtMs
+        if (!bypassCooldown && prevPlayed != null && (nowMs - prevPlayed) < COOLDOWN_MS) {
+            return VoicePlaybackOutcome.FallbackRequired("COOLDOWN")
+        }
+
+        val resId = rawResIdResolver?.invoke(roast.audioClipName)
+            ?: context.resources.getIdentifier(roast.audioClipName, "raw", context.packageName)
+
         if (resId == 0) {
             return VoicePlaybackOutcome.FallbackRequired("CLIP_MISSING")
         }
 
+        val started = mediaStarter?.invoke(resId) ?: startMediaPlayer(resId)
+        return if (started) {
+            lastPlayedAtMs = nowMs
+            VoicePlaybackOutcome.Played(roast.audioClipName)
+        } else {
+            VoicePlaybackOutcome.FallbackRequired("PLAYBACK_ERROR")
+        }
+    }
+
+    private fun startMediaPlayer(resId: Int): Boolean {
         return runCatching {
-            val player = MediaPlayer.create(context, resId)
-                ?: return VoicePlaybackOutcome.FallbackRequired("MEDIA_PLAYER_NULL")
+            val player = MediaPlayer.create(context, resId) ?: return false
             player.setOnCompletionListener { mp ->
                 runCatching { mp.release() }
             }
@@ -57,10 +84,10 @@ class LocalMp3RoastVoiceProvider(
                 true
             }
             player.start()
-            VoicePlaybackOutcome.Played(roast.audioClipName)
+            true
         }.getOrElse { err ->
             Log.w(TAG, "Audio roast playback failed; falling back to banner", err)
-            VoicePlaybackOutcome.FallbackRequired("PLAYBACK_ERROR")
+            false
         }
     }
 
@@ -78,6 +105,7 @@ class LocalMp3RoastVoiceProvider(
 
     companion object {
         private const val TAG = "RoastVoiceProvider"
+        const val COOLDOWN_MS = 60_000L
 
         fun isWithinQuietHours(hour: Int, startHour: Int, endHour: Int): Boolean {
             if (startHour == endHour) return false

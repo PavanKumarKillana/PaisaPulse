@@ -161,4 +161,24 @@ class NotificationIngestionTest {
         Settings.Secure.putString(context.contentResolver, "enabled_notification_listeners", component)
         assertTrue(NotificationListenerHealth.isEnabled(context))
     }
+
+    @Test
+    fun `detects redacted UPI notifications for 1-tap quick log prompt`() {
+        assertTrue(
+            UpiNotificationListenerService.isRedactedUpiNotification(
+                "com.phonepe.app",
+                "PhonePe",
+                "Notification from PhonePe",
+                null
+            )
+        )
+        assertFalse(
+            UpiNotificationListenerService.isRedactedUpiNotification(
+                "com.whatsapp",
+                "WhatsApp",
+                "Notification from WhatsApp",
+                null
+            )
+        )
+    }
 }

@@ -30,11 +30,13 @@ import com.roastspend.app.data.remote.DeleteAccountOutcome
 import com.roastspend.app.data.remote.GoogleAuthHelper
 import com.roastspend.app.data.remote.LinkAccountOutcome
 import com.roastspend.app.data.remote.SyncOutcome
+import com.roastspend.app.domain.parser.TransactionSource
 import com.roastspend.app.service.NotificationListenerHealth
 import com.roastspend.app.ui.home.HomeScreen
 import com.roastspend.app.ui.insights.InsightsScreen
 import com.roastspend.app.ui.onboarding.OnboardingScreen
 import com.roastspend.app.ui.settings.SettingsScreen
+import com.roastspend.app.ui.theme.RoastSpendTheme
 import com.roastspend.app.widget.SpendPulseWidget
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -46,7 +48,24 @@ class MainActivity : ComponentActivity() {
         val container = (application as RoastSpendApp).container
 
         setContent {
-            MaterialTheme {
+            val defaultPrefs = remember {
+                UserPrefs(
+                    installationUuid = "",
+                    dailyLimitPaise = 50_000L,
+                    monthlyLimitPaise = 1_500_000L,
+                    presetChipsJson = UserPreferencesDataStore.DEFAULT_PRESETS_JSON,
+                    voiceEnabled = true,
+                    quietStartHour = 23,
+                    quietEndHour = 7,
+                    insightsConsent = false,
+                    insightsConsentAtMs = null,
+                    confirmed18Plus = false,
+                    onboardingCompleted = false
+                )
+            }
+            val prefs by container.userPreferences.prefsFlow.collectAsState(initial = defaultPrefs)
+
+            RoastSpendTheme(themeMode = prefs.themeMode) {
                 val scope = rememberCoroutineScope()
                 var listenerEnabled by remember {
                     mutableStateOf(NotificationListenerHealth.isEnabled(this))
@@ -66,23 +85,6 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(Unit) {
                     container.userPreferences.getOrCreateInstallationUuid()
                 }
-
-                val defaultPrefs = remember {
-                    UserPrefs(
-                        installationUuid = "",
-                        dailyLimitPaise = 50_000L,
-                        monthlyLimitPaise = 1_500_000L,
-                        presetChipsJson = UserPreferencesDataStore.DEFAULT_PRESETS_JSON,
-                        voiceEnabled = true,
-                        quietStartHour = 23,
-                        quietEndHour = 7,
-                        insightsConsent = false,
-                        insightsConsentAtMs = null,
-                        confirmed18Plus = false,
-                        onboardingCompleted = false
-                    )
-                }
-                val prefs by container.userPreferences.prefsFlow.collectAsState(initial = defaultPrefs)
 
                 if (!prefs.onboardingCompleted) {
                     OnboardingScreen(
@@ -155,11 +157,19 @@ class MainActivity : ComponentActivity() {
                                     prefs = prefs,
                                     voiceProvider = container.roastVoiceProvider,
                                     bannerNotifier = container.roastBannerNotifier,
+                                    onQuickPresetTap = { preset ->
+                                        container.spendRepository.recordManualSpend(
+                                            amountPaise = preset.amountPaise,
+                                            label = preset.label,
+                                            category = preset.category,
+                                            source = TransactionSource.WIDGET_PRESET
+                                        )
+                                    },
                                     onUpdateMapping = { txId, raw, newLabel, newCat ->
                                         container.spendRepository.updateTransactionMapping(txId, raw, newLabel, newCat)
                                     }
                                 )
-                                1 -> InsightsScreen(recentTransactions = recentTransactions)
+                                1 -> InsightsScreen(recentTransactions = recentTransactions, prefs = prefs)
                                 else -> SettingsScreen(
                                     prefs = prefs,
                                     listenerEnabled = listenerEnabled,
@@ -168,8 +178,18 @@ class MainActivity : ComponentActivity() {
                                         container.userPreferences.updateBudgets(d, m)
                                         runCatching { SpendPulseWidget().updateAll(this@MainActivity) }
                                     },
-                                    onSaveVoice = { v, qs, qe ->
-                                        container.userPreferences.updateVoiceSettings(v, qs, qe)
+                                    onSaveVoice = { v, qs, qe, mode, personality, notifsEnabled ->
+                                        container.userPreferences.updateVoiceSettings(
+                                            voiceEnabled = v,
+                                            quietStartHour = qs,
+                                            quietEndHour = qe,
+                                            voiceMode = mode,
+                                            personality = personality,
+                                            roastNotificationsEnabled = notifsEnabled
+                                        )
+                                    },
+                                    onSaveTheme = { mode ->
+                                        container.userPreferences.updateThemeMode(mode)
                                     },
                                     onSavePresets = { chips ->
                                         container.userPreferences.updatePresets(chips)

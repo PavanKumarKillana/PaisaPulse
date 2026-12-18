@@ -126,6 +126,9 @@ interface MerchantMappingDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(mapping: MerchantMappingEntity)
+
+    @Query("DELETE FROM merchant_mappings")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -133,6 +136,12 @@ interface RoastLogDao {
     @Query("SELECT * FROM roast_logs ORDER BY createdAtMs DESC LIMIT 1")
     fun observeLatest(): Flow<RoastLogEntity?>
 
+    @Query("SELECT * FROM roast_logs WHERE createdAtMs >= :startOfDayMs ORDER BY createdAtMs DESC")
+    suspend fun getTodayLogsDesc(startOfDayMs: Long): List<RoastLogEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(log: RoastLogEntity)
+
+    @Query("DELETE FROM roast_logs")
+    suspend fun deleteAll()
 }

@@ -240,6 +240,7 @@ class SyncReliabilityTest {
         val ok = orchestrator.deleteAccountAndLocalData()
         assertTrue(ok is DeleteAccountOutcome.Deleted)
         assertEquals(0, db.transactionDao().observeTodayTransactions(t0 - 10_000L).first().size)
+        assertNull(db.roastLogDao().observeLatest().first())
         assertNull(gateway.currentUid)
         assertFalse(prefs.prefsFlow.first().insightsConsent)
     }

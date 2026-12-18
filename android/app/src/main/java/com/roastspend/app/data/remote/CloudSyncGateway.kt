@@ -6,6 +6,11 @@ import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.Google
 import io.github.jan.supabase.auth.providers.builtin.IDToken
 import io.github.jan.supabase.postgrest.postgrest
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.android.Android
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.http.isSuccess
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
@@ -156,10 +161,23 @@ class SupabaseCloudSyncGateway(
 
     override suspend fun deleteAccount(): Boolean {
         check(isConfigured) { "Supabase is not configured" }
-        val deleted = client.postgrest.rpc("delete_user_account").decodeAs<JsonPrimitive>().content.toBoolean()
-        if (deleted) {
-            runCatching { client.auth.signOut() }
+        val accessToken = client.auth.currentAccessTokenOrNull()
+            ?: error("No active session token for account deletion")
+
+        val http = HttpClient(Android)
+        val response = try {
+            http.post("${supabaseUrl.trimEnd('/')}/functions/v1/delete-account") {
+                header("Authorization", "Bearer $accessToken")
+                header("apikey", supabaseAnonKey)
+            }
+        } finally {
+            http.close()
         }
-        return deleted
+
+        if (!response.status.isSuccess()) {
+            error("Account deletion failed (HTTP ${response.status.value})")
+        }
+        runCatching { client.auth.signOut() }
+        return true
     }
 }

@@ -53,9 +53,9 @@ fun OnboardingScreen(
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text("Welcome to RoastSpend", style = MaterialTheme.typography.headlineMedium)
+        Text("Welcome to PaisaPulse", style = MaterialTheme.typography.headlineMedium)
         Text(
-            "Your regional habit-aware UPI spend tracker & voice roast buddy.",
+            "Your smart UPI expense tracker with habit alerts & regional voice feedback.",
             style = MaterialTheme.typography.bodyMedium
         )
 
@@ -63,7 +63,7 @@ fun OnboardingScreen(
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("How your data is handled", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "• RoastSpend reads payment alerts locally from PhonePe, GPay, Paytm, BHIM, and Messages.\n" +
+                    "• PaisaPulse reads payment alerts locally from PhonePe, GPay, Paytm, BHIM, and Messages.\n" +
                         "• Only amount, category, masked merchant label, time bucket, and timestamp are saved.\n" +
                         "• Raw notification text, phone numbers, account numbers, and UTRs are NEVER uploaded.\n" +
                         "• The app works 100% offline without sign-in.",
@@ -114,7 +114,7 @@ fun OnboardingScreen(
             enabled = confirmed18Plus,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Start Using RoastSpend")
+            Text("Start Using PaisaPulse")
         }
     }
 }

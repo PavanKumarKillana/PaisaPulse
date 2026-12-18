@@ -24,9 +24,12 @@ class SpendRepository(
     private val prefs: UserPreferencesDataStore,
     private val voiceProvider: RoastVoiceProvider? = null,
     private val bannerNotifier: RoastBannerNotifier? = null,
-    private val onDataChanged: (suspend () -> Unit)? = null
+    private val onDataChanged: (suspend () -> Unit)? = null,
+    private val nowMsProvider: () -> Long = { System.currentTimeMillis() }
 ) {
     private val dedupEngine = DeduplicationEngine(RoomTransactionStore(db))
+    @Volatile
+    private var lastAutoBannerAtMs: Long? = null
 
     suspend fun ingestNotification(parsed: ParsedTransaction): DedupResult {
         val userId = prefs.getOrCreateInstallationUuid()
@@ -142,14 +145,38 @@ class SpendRepository(
             .toEpochMilli()
 
         val todaySpentPaise = db.transactionDao().getTodaySpentPaiseOnce(startOfDayMs)
+        val todayTxs = history.filter { it.spentAtMs >= startOfDayMs }
+        val normalizedLabel = HabitDetector.normalizeLabel(inserted.label)
+        val sameDaySameLabelCount = todayTxs.count {
+            HabitDetector.normalizeLabel(it.label) == normalizedLabel
+        }.coerceAtLeast(1)
+        val todayTxCount = todayTxs.size.coerceAtLeast(1)
+
         val userPrefs = prefs.prefsFlow.first()
-        val variantIndex = ((inserted.spentAtMs / 1000L) % 2L).toInt() + 1
+        val todayLogs = db.roastLogDao().getTodayLogsDesc(startOfDayMs)
+        val priorConsecutiveWarnings = todayLogs
+            .takeWhile { it.triggerType != "CHILL_SAVE" }
+            .size
+        val lastFrustratedClipName = todayLogs
+            .firstOrNull { it.audioClipName?.startsWith("roast_te_frustrated_") == true }
+            ?.audioClipName
+        val lastMessage = todayLogs.firstOrNull()?.message
+        val variantIndex = todayLogs.size + 1
 
         val roast = RoastEngine.evaluate(
             todaySpentPaise = todaySpentPaise,
             dailyLimitPaise = userPrefs.dailyLimitPaise,
             detectedHabit = detectedHabit,
-            variantIndex = variantIndex
+            variantIndex = variantIndex,
+            voiceMode = userPrefs.voiceMode,
+            personality = userPrefs.roastPersonality,
+            priorConsecutiveWarnings = priorConsecutiveWarnings,
+            lastFrustratedClipName = lastFrustratedClipName,
+            lastMessage = lastMessage,
+            latestTxAmountPaise = inserted.amountPaise,
+            latestTxLabel = inserted.label,
+            sameDaySameLabelCount = sameDaySameLabelCount,
+            todayTxCount = todayTxCount
         )
 
         db.roastLogDao().insert(
@@ -157,20 +184,36 @@ class SpendRepository(
                 id = UUID.randomUUID().toString(),
                 txId = inserted.clientTxId,
                 triggerType = roast.trigger.name,
-                roastLevel = "NORMAL",
+                roastLevel = "${userPrefs.voiceMode.name}_${roast.intensity.name}",
                 message = roast.message,
-                audioClipName = roast.audioClipName
+                audioClipName = roast.audioClipName,
+                createdAtMs = inserted.spentAtMs
             )
         )
         onDataChanged?.invoke()
 
-        val outcome = voiceProvider?.playRoast(roast, userPrefs)
-        if (outcome == null || outcome is VoicePlaybackOutcome.FallbackRequired) {
-            bannerNotifier?.showFallbackBanner(roast)
+        val isUserInitiated = inserted.source == TransactionSource.QUICK_ADD ||
+            inserted.source == TransactionSource.WIDGET_PRESET
+        val outcome = voiceProvider?.playRoast(roast, userPrefs, bypassCooldown = isUserInitiated)
+        val voicePlayed = outcome is VoicePlaybackOutcome.Played
+
+        if (userPrefs.roastNotificationsEnabled) {
+            val nowMs = nowMsProvider()
+            val prevBanner = lastAutoBannerAtMs
+            val allowBanner = isUserInitiated ||
+                prevBanner == null ||
+                (nowMs - prevBanner) >= AUTO_BANNER_COOLDOWN_MS
+            if (allowBanner) {
+                bannerNotifier?.showFallbackBanner(roast, silent = voicePlayed)
+                if (!isUserInitiated) {
+                    lastAutoBannerAtMs = nowMs
+                }
+            }
         }
     }
 
     companion object {
         private const val FOURTEEN_DAYS_MS = 14L * 24L * 60L * 60L * 1000L
+        private const val AUTO_BANNER_COOLDOWN_MS = 15_000L
     }
 }

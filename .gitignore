@@ -2,6 +2,8 @@
 **/build/
 **/.gradle/
 **/.kotlin/
+*.apk
+*.aab
 
 # Local machine configuration
 **/local.properties

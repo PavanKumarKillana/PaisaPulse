@@ -1,8 +1,10 @@
 package com.roastspend.app.ui.home
 
 import android.content.Intent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,10 +12,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -21,6 +28,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,9 +39,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.roastspend.app.data.local.PresetChip
 import com.roastspend.app.data.local.UserPrefs
 import com.roastspend.app.data.local.entity.RoastLogEntity
 import com.roastspend.app.data.local.entity.TransactionEntity
@@ -42,6 +55,7 @@ import com.roastspend.app.domain.roast.RoastResult
 import com.roastspend.app.domain.roast.RoastTrigger
 import com.roastspend.app.domain.roast.RoastVoiceProvider
 import com.roastspend.app.domain.roast.VoicePlaybackOutcome
+import com.roastspend.app.ui.theme.categoryEmoji
 import com.roastspend.app.widget.QuickAddActivity
 import com.roastspend.app.widget.WidgetStateCalculator
 import kotlinx.coroutines.launch
@@ -54,75 +68,183 @@ fun HomeScreen(
     prefs: UserPrefs,
     voiceProvider: RoastVoiceProvider,
     bannerNotifier: RoastBannerNotifier,
+    onQuickPresetTap: suspend (PresetChip) -> Unit,
     onUpdateMapping: suspend (clientTxId: String, merchantRaw: String, newLabel: String, newCategory: String) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var editingTx by remember { mutableStateOf<TransactionEntity?>(null) }
-    var replayStatus by remember { mutableStateOf<String?>(null) }
+    var replayStatus by remember(latestRoast?.id) { mutableStateOf<String?>(null) }
 
+    val activeRoast = if (todayTransactions.isNotEmpty()) latestRoast else null
     val pulse = WidgetStateCalculator.compute(
         todaySpentPaise = todaySpentPaise,
         dailyLimitPaise = prefs.dailyLimitPaise,
-        latestRoastMessage = latestRoast?.message,
+        latestRoastMessage = activeRoast?.message,
         presets = prefs.parsedPresets()
     )
 
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Card(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = Color(pulse.mood.bgHex))
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column {
+                    Text(
+                        text = "PaisaPulse",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        text = "Daily UPI & Expense Tracker",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Button(
+                    onClick = { context.startActivity(Intent(context, QuickAddActivity::class.java)) },
+                    shape = RoundedCornerShape(50)
+                ) {
+                    Text("+ Quick Add", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
+        item {
+            val bgColor = Color(pulse.mood.bgHex)
+            val accentColor = Color(pulse.mood.accentHex)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(
+                        Brush.linearGradient(
+                            listOf(bgColor, Color(0xFF0F172A))
+                        )
+                    )
+                    .padding(20.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(pulse.mood.badgeText, color = Color(pulse.mood.accentHex), style = MaterialTheme.typography.labelLarge)
-                        Text(pulse.spentSubtext, color = Color(0xFFD1D5DB), style = MaterialTheme.typography.bodySmall)
+                        Surface(
+                            color = accentColor.copy(alpha = 0.2f),
+                            shape = RoundedCornerShape(50)
+                        ) {
+                            Text(
+                                text = pulse.mood.badgeText,
+                                color = accentColor,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                        Text(
+                            text = "${pulse.burnPct}% used",
+                            color = Color(0xFFE2E8F0),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
-                    Text(pulse.remainingText, color = Color.White, style = MaterialTheme.typography.headlineMedium)
+
+                    Text(
+                        text = pulse.remainingText,
+                        color = Color.White,
+                        fontSize = 34.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+
                     LinearProgressIndicator(
                         progress = { pulse.burnPct / 100f },
-                        modifier = Modifier.fillMaxWidth().height(8.dp),
-                        color = Color(pulse.mood.accentHex),
-                        trackColor = Color(0x33FFFFFF)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(10.dp)
+                            .clip(RoundedCornerShape(50)),
+                        color = accentColor,
+                        trackColor = Color.White.copy(alpha = 0.16f)
+                    )
+
+                    Text(
+                        text = pulse.spentSubtext,
+                        color = Color(0xFFCBD5E1),
+                        style = MaterialTheme.typography.bodySmall
                     )
                 }
             }
         }
 
         item {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Voice Insight",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                        activeRoast?.let {
+                            Text(
+                                text = it.triggerType.replace("_", " "),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
                     Text(
-                        text = latestRoast?.let { "Live Roast (${it.triggerType})" } ?: "Live Roast",
-                        style = MaterialTheme.typography.titleSmall
+                        text = activeRoast?.message ?: "Log a spend or pay via UPI to get your first voice insight.",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
                     )
-                    Text(pulse.roastLine, style = MaterialTheme.typography.bodyMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         OutlinedButton(
+                            shape = RoundedCornerShape(50),
+                            enabled = activeRoast != null,
                             onClick = {
                                 val roast = RoastResult(
-                                    trigger = latestRoast?.triggerType?.let {
+                                    trigger = activeRoast?.triggerType?.let {
                                         runCatching { RoastTrigger.valueOf(it) }.getOrNull()
                                     } ?: RoastTrigger.CHILL_SAVE,
                                     message = pulse.roastLine,
-                                    audioClipName = latestRoast?.audioClipName ?: "roast_te_normal_chill_save_01"
+                                    audioClipName = activeRoast?.audioClipName ?: "roast_te_normal_chill_save_01"
                                 )
                                 scope.launch {
-                                    when (val res = voiceProvider.playRoast(roast, prefs)) {
-                                        is VoicePlaybackOutcome.Played -> replayStatus = "Playing ${res.clipName}"
+                                    when (val res = voiceProvider.playRoast(roast, prefs, bypassCooldown = true)) {
+                                        is VoicePlaybackOutcome.Played -> replayStatus = "Playing voice note"
                                         is VoicePlaybackOutcome.FallbackRequired -> {
                                             bannerNotifier.showFallbackBanner(roast)
-                                            replayStatus = "Text fallback (${res.reason})"
+                                            replayStatus = when (res.reason) {
+                                                "VOICE_DISABLED" -> "Voice is turned off in Settings"
+                                                "QUIET_HOURS" -> "Muted during Quiet Hours"
+                                                "SILENT_OR_DND" -> "Phone is on Silent or DND"
+                                                else -> "Showing text alert"
+                                            }
                                         }
                                     }
                                 }
@@ -130,49 +252,106 @@ fun HomeScreen(
                         ) {
                             Text("Replay Voice")
                         }
-                        Button(
-                            onClick = {
-                                context.startActivity(Intent(context, QuickAddActivity::class.java))
-                            }
-                        ) {
-                            Text("+ Quick Add")
+                        replayStatus?.let {
+                            Text(
+                                text = it,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.tertiary
+                            )
                         }
-                    }
-                    replayStatus?.let {
-                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                     }
                 }
             }
         }
 
         item {
-            Text("Today's Transactions (${todayTransactions.size})", style = MaterialTheme.typography.titleMedium)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Quick Log",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(pulse.presets) { preset ->
+                        Button(
+                            onClick = { scope.launch { onQuickPresetTap(preset) } },
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                contentColor = MaterialTheme.colorScheme.onSurface
+                            )
+                        ) {
+                            Text("${categoryEmoji(preset.category)} ${preset.label} ₹${preset.amountPaise / 100L}")
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            Text(
+                text = "Today's Spends (${todayTransactions.size})",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
         }
 
         if (todayTransactions.isEmpty()) {
             item {
-                Text(
-                    "No transactions logged today yet. Tap + Quick Add or pay via UPI.",
-                    style = MaterialTheme.typography.bodySmall
-                )
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("No spends logged today", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(
+                            "Tap a preset above or pay via PhonePe, GPay, or Paytm — PaisaPulse records it automatically.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
         } else {
             items(todayTransactions, key = { it.clientTxId }) { tx ->
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { editingTx = tx }
+                        .clickable { editingTx = tx },
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                 ) {
                     Row(
-                        modifier = Modifier.padding(14.dp).fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier
+                            .padding(14.dp)
+                            .fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(tx.label, style = MaterialTheme.typography.titleSmall)
-                            Text("${tx.category} • ${tx.timeBucket} • Tap to edit", style = MaterialTheme.typography.bodySmall)
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.background),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(categoryEmoji(tx.category), fontSize = 18.sp)
                         }
-                        Text("₹${tx.amountPaise / 100L}", style = MaterialTheme.typography.titleMedium)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(tx.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "${tx.category.replace("_", " ")} • ${tx.timeBucket} • Tap to edit",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Text(
+                            text = "₹${tx.amountPaise / 100L}",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
                     }
                 }
             }

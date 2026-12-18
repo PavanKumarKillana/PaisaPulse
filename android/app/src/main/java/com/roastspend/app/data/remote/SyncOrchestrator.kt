@@ -168,6 +168,8 @@ class SyncOrchestrator(
             }
             db.withTransaction {
                 db.transactionDao().deleteAll()
+                db.roastLogDao().deleteAll()
+                db.merchantMappingDao().deleteAll()
             }
             prefs.clearAllForAccountDeletion()
             DeleteAccountOutcome.Deleted

@@ -38,9 +38,16 @@ class UpiNotificationListenerService : NotificationListenerService() {
             text = text,
             bigText = bigText,
             postTimeMs = sbn.postTime
-        ) ?: return
+        )
 
         val app = applicationContext as? RoastSpendApp ?: return
+        if (parsed == null) {
+            if (isRedactedUpiNotification(packageName, title, text, bigText)) {
+                app.container.roastBannerNotifier.showRedactedPaymentPrompt(friendlyAppName(packageName))
+            }
+            return
+        }
+
         serviceScope.launch {
             runCatching {
                 app.container.spendRepository.ingestNotification(parsed)
@@ -63,5 +70,34 @@ class UpiNotificationListenerService : NotificationListenerService() {
             val isGroupSummary = (flags and Notification.FLAG_GROUP_SUMMARY) != 0
             return isOngoing || isGroupSummary
         }
+
+        fun isRedactedUpiNotification(
+            packageName: String,
+            title: String?,
+            text: String?,
+            bigText: String?
+        ): Boolean {
+            if (packageName !in UPI_APP_PACKAGES) return false
+            val combined = listOfNotNull(title, text, bigText).joinToString(" ").lowercase()
+            return combined.contains("notification from") ||
+                combined.contains("contents hidden") ||
+                combined.contains("sensitive notification") ||
+                combined.contains("unlock to view")
+        }
+
+        fun friendlyAppName(packageName: String): String = when (packageName) {
+            "com.phonepe.app" -> "PhonePe"
+            "com.google.android.apps.nbu.paisa.user" -> "GPay"
+            "net.one97.paytm" -> "Paytm"
+            "in.org.npci.upiapp" -> "BHIM"
+            else -> "UPI"
+        }
+
+        private val UPI_APP_PACKAGES = setOf(
+            "com.phonepe.app",
+            "com.google.android.apps.nbu.paisa.user",
+            "net.one97.paytm",
+            "in.org.npci.upiapp"
+        )
     }
 }

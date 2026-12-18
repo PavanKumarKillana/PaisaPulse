@@ -49,10 +49,10 @@ object WidgetStateCalculator {
         }
 
         val defaultRoast = when (mood) {
-            WidgetMood.CHILL -> "Chill bro — safe for evening tea."
-            WidgetMood.WATCH_OUT -> "Easy now — evening tea reserve tight."
-            WidgetMood.DANGER -> "Pocket on life support bro!"
-            WidgetMood.BUSTED -> "Stop tapping Pay today!"
+            WidgetMood.CHILL -> "Good pace — save it for later."
+            WidgetMood.WATCH_OUT -> "Easy now — pace your spends."
+            WidgetMood.DANGER -> "Budget almost empty!"
+            WidgetMood.BUSTED -> "Over daily limit — pause spending."
         }
 
         return WidgetUiState(

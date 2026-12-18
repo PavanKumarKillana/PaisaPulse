@@ -28,6 +28,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.roastspend.app.RoastSpendApp
 import com.roastspend.app.domain.parser.TransactionSource
+import com.roastspend.app.ui.theme.RoastSpendTheme
 import kotlinx.coroutines.launch
 
 class QuickAddActivity : ComponentActivity() {
@@ -38,7 +39,7 @@ class QuickAddActivity : ComponentActivity() {
         val categories = listOf("TEA_SNACKS", "FOOD", "TRANSPORT", "SHOPPING", "OTHER")
 
         setContent {
-            MaterialTheme {
+            RoastSpendTheme {
                 val scope = rememberCoroutineScope()
                 var amountText by remember { mutableStateOf("") }
                 var labelText by remember { mutableStateOf("") }

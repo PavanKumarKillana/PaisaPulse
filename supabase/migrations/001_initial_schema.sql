@@ -10,6 +10,11 @@ CREATE TABLE IF NOT EXISTS public.users (
 
 ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "users_select_own" ON public.users;
+DROP POLICY IF EXISTS "users_insert_own" ON public.users;
+DROP POLICY IF EXISTS "users_update_own" ON public.users;
+DROP POLICY IF EXISTS "users_delete_own" ON public.users;
+
 CREATE POLICY "users_select_own" ON public.users
     FOR SELECT USING (auth.uid() = id);
 
@@ -60,17 +65,14 @@ CREATE TABLE IF NOT EXISTS public.transactions (
 
 ALTER TABLE public.transactions ENABLE ROW LEVEL SECURITY;
 
+-- Clients may only SELECT their own rows; all writes/deletes go through secured RPCs.
+DROP POLICY IF EXISTS "tx_select_own" ON public.transactions;
+DROP POLICY IF EXISTS "tx_insert_own" ON public.transactions;
+DROP POLICY IF EXISTS "tx_update_own" ON public.transactions;
+DROP POLICY IF EXISTS "tx_delete_own" ON public.transactions;
+
 CREATE POLICY "tx_select_own" ON public.transactions
     FOR SELECT USING (auth.uid() = user_id);
-
-CREATE POLICY "tx_insert_own" ON public.transactions
-    FOR INSERT WITH CHECK (auth.uid() = user_id);
-
-CREATE POLICY "tx_update_own" ON public.transactions
-    FOR UPDATE USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
-
-CREATE POLICY "tx_delete_own" ON public.transactions
-    FOR DELETE USING (auth.uid() = user_id);
 
 -- 3. Append-only Research Consent Audit Log
 CREATE TABLE IF NOT EXISTS public.consent_audit_log (
@@ -83,6 +85,9 @@ CREATE TABLE IF NOT EXISTS public.consent_audit_log (
 
 ALTER TABLE public.consent_audit_log ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "consent_select_own" ON public.consent_audit_log;
+DROP POLICY IF EXISTS "consent_insert_own" ON public.consent_audit_log;
+
 CREATE POLICY "consent_select_own" ON public.consent_audit_log
     FOR SELECT USING (auth.uid() = user_id);
 
@@ -93,7 +98,8 @@ CREATE POLICY "consent_insert_own" ON public.consent_audit_log
 CREATE OR REPLACE FUNCTION public.upsert_transactions(p_rows JSONB)
 RETURNS JSONB
 LANGUAGE plpgsql
-SECURITY INVOKER
+SECURITY DEFINER
+SET search_path = ''
 AS $$
 DECLARE
     v_uid UUID := auth.uid();
@@ -108,7 +114,7 @@ BEGIN
     VALUES (v_uid, 'FREE')
     ON CONFLICT (id) DO NOTHING;
 
-    FOR v_row IN SELECT * FROM jsonb_array_elements(p_rows)
+    FOR v_row IN SELECT * FROM pg_catalog.jsonb_array_elements(p_rows)
     LOOP
         INSERT INTO public.transactions (
             user_id,
@@ -146,39 +152,19 @@ BEGIN
             transaction_status = EXCLUDED.transaction_status,
             spent_at = EXCLUDED.spent_at,
             client_updated_at = EXCLUDED.client_updated_at,
-            server_updated_at = NOW(),
+            server_updated_at = pg_catalog.now(),
             deleted = EXCLUDED.deleted
         WHERE EXCLUDED.client_updated_at > public.transactions.client_updated_at;
 
-        v_acked := array_append(v_acked, v_row->>'client_tx_id');
+        v_acked := pg_catalog.array_append(v_acked, v_row->>'client_tx_id');
     END LOOP;
 
-    RETURN jsonb_build_object('acked_ids', to_jsonb(v_acked));
+    RETURN pg_catalog.jsonb_build_object('acked_ids', pg_catalog.to_jsonb(v_acked));
 END;
 $$;
 
--- 5. Verified Server-Side Account Deletion RPC (works for both anonymous and Google-linked users)
-CREATE OR REPLACE FUNCTION public.delete_user_account()
-RETURNS BOOLEAN
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public, auth
-AS $$
-DECLARE
-    v_uid UUID := auth.uid();
-BEGIN
-    IF v_uid IS NULL THEN
-        RAISE EXCEPTION 'Authentication required';
-    END IF;
+REVOKE ALL ON FUNCTION public.upsert_transactions(JSONB) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.upsert_transactions(JSONB) TO authenticated;
 
-    DELETE FROM public.transactions WHERE user_id = v_uid;
-    DELETE FROM public.consent_audit_log WHERE user_id = v_uid;
-    DELETE FROM public.users WHERE id = v_uid;
-    DELETE FROM auth.users WHERE id = v_uid;
-
-    RETURN TRUE;
-END;
-$$;
-
-REVOKE ALL ON FUNCTION public.delete_user_account() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.delete_user_account() TO authenticated;
+-- 5. Account deletion is intentionally deferred until verified via a Supabase Edge Function
+-- (using supabase.auth.admin.deleteUser) and end-to-end app flow testing.
