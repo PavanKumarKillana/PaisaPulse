@@ -52,8 +52,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.roastspend.app.BuildConfig
 import com.roastspend.app.data.local.PresetChip
 import com.roastspend.app.data.local.UserPrefs
+import com.roastspend.app.data.update.UpdateUiState
 import com.roastspend.app.domain.roast.RoastPersonality
 import com.roastspend.app.domain.roast.VoiceMode
 import com.roastspend.app.service.NotificationListenerHealth
@@ -66,7 +68,12 @@ fun SettingsScreen(
     prefs: UserPrefs,
     listenerEnabled: Boolean,
     cloudConfigured: Boolean,
+    updateUiState: UpdateUiState = UpdateUiState.Idle,
+    onCheckForUpdates: () -> Unit = {},
+    onOpenUpdateDialog: () -> Unit = {},
+    onOpenSetupTest: () -> Unit = {},
     onSaveBudgets: suspend (dailyPaise: Long, monthlyPaise: Long) -> Unit,
+    onSaveApproxBalance: suspend (balancePaise: Long?) -> Unit = {},
     onSaveVoice: suspend (
         enabled: Boolean,
         quietStart: Int,
@@ -87,6 +94,7 @@ fun SettingsScreen(
 
     var dailyRupees by remember(prefs.dailyLimitPaise) { mutableStateOf((prefs.dailyLimitPaise / 100L).toString()) }
     var monthlyRupees by remember(prefs.monthlyLimitPaise) { mutableStateOf((prefs.monthlyLimitPaise / 100L).toString()) }
+    var balanceRupees by remember(prefs.approxBalancePaise) { mutableStateOf(prefs.approxBalancePaise?.let { (it / 100L).toString() } ?: "") }
     var voiceEnabled by remember(prefs.voiceEnabled) { mutableStateOf(prefs.voiceEnabled) }
     var voiceMode by remember(prefs.voiceMode) { mutableStateOf(prefs.voiceMode) }
     var personality by remember(prefs.roastPersonality) { mutableStateOf(prefs.roastPersonality) }
@@ -130,88 +138,7 @@ fun SettingsScreen(
             }
         }
 
-        // 1. ACCOUNT SECTION
-        SectionHeader(icon = Icons.Rounded.AccountCircle, title = "Account")
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-        ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                val accountStatus = when {
-                    !cloudConfigured -> "Local Only (Offline)"
-                    prefs.isGoogleLinked -> "Google Account Linked"
-                    prefs.supabaseUserId != null -> "Anonymous Cloud Account"
-                    else -> "Anonymous (Pending First Sync)"
-                }
-                Text(accountStatus, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                Text(
-                    text = when {
-                        !cloudConfigured -> "Your spending history is stored safely on this device."
-                        prefs.isGoogleLinked -> "Auto-backup is active. Your history is recoverable across devices."
-                        else -> "Auto-backup is active anonymously. Link a Google account so you never lose history if you switch phones."
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (cloudConfigured && !prefs.isGoogleLinked) {
-                        Button(
-                            onClick = { scope.launch { statusBanner = onLinkGoogle() } },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("Link Google Account")
-                        }
-                    }
-                    if (cloudConfigured) {
-                        OutlinedButton(
-                            onClick = { scope.launch { statusBanner = onSyncNow() } }
-                        ) {
-                            Text("Sync Now")
-                        }
-                    }
-                }
-
-                HorizontalDivider()
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Help improve spending insights", style = MaterialTheme.typography.titleSmall)
-                        Text(
-                            "Optional (default OFF). App works fully if declined.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(
-                        checked = prefs.insightsConsent,
-                        onCheckedChange = { granted ->
-                            scope.launch {
-                                onToggleConsent(granted)
-                                statusBanner = if (granted) "Insights consent granted" else "Insights consent withdrawn"
-                            }
-                        }
-                    )
-                }
-
-                HorizontalDivider()
-
-                OutlinedButton(
-                    onClick = { showDeleteConfirm = true },
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Delete My Cloud & Local Data")
-                }
-            }
-        }
-
-        // 2. NOTIFICATIONS SECTION
+        // 1. NOTIFICATIONS SECTION
         SectionHeader(icon = Icons.Rounded.Notifications, title = "Notifications")
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -238,18 +165,18 @@ fun SettingsScreen(
                 HorizontalDivider()
 
                 Text(
-                    text = if (postNotifGranted) "Roast Banner Permission: Allowed" else "Roast Banner Permission: Disabled",
+                    text = if (postNotifGranted) "Banner Notifications: Allowed" else "Banner Notifications: Disabled",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "Needed to show heads-up roast notifications after payments and when voice is muted.",
+                    text = "Needed to show quick spending alert banners after payments and when voice is muted.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (!postNotifGranted) {
                     OutlinedButton(onClick = { context.startActivity(NotificationListenerHealth.appNotificationSettingsIntent(context)) }) {
-                        Text("Enable Roast Notifications")
+                        Text("Enable Banner Notifications")
                     }
                 }
 
@@ -261,9 +188,9 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Show Roast Notifications", style = MaterialTheme.typography.titleSmall)
+                        Text("Spending Alert Banners", style = MaterialTheme.typography.titleSmall)
                         Text(
-                            "Display a quick roast banner when you log or pay.",
+                            "Show a quick alert banner when you log or pay.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -281,10 +208,19 @@ fun SettingsScreen(
                                     personality,
                                     enabled
                                 )
-                                statusBanner = if (enabled) "Roast notifications enabled" else "Roast notifications muted"
+                                statusBanner = if (enabled) "Alert banners enabled" else "Alert banners muted"
                             }
                         }
                     )
+                }
+
+                HorizontalDivider()
+
+                OutlinedButton(
+                    onClick = onOpenSetupTest,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Test UPI & Bank SMS Detection")
                 }
             }
         }
@@ -362,7 +298,13 @@ fun SettingsScreen(
                         )
                     }
                 }
+                val voiceChanged = voiceEnabled != prefs.voiceEnabled ||
+                    voiceMode != prefs.voiceMode ||
+                    personality != prefs.roastPersonality ||
+                    quietStart != prefs.quietStartHour ||
+                    quietEnd != prefs.quietEndHour
                 Button(
+                    enabled = voiceChanged,
                     onClick = {
                         scope.launch {
                             onSaveVoice(
@@ -373,11 +315,11 @@ fun SettingsScreen(
                                 personality,
                                 roastNotifsEnabled
                             )
-                            statusBanner = "Roast & voice preferences saved"
+                            statusBanner = "Voice & alert preferences saved"
                         }
                     }
                 ) {
-                    Text("Save Roast & Voice")
+                    Text(if (voiceChanged) "Save Voice Preferences" else "Saved ✓")
                 }
 
                 HorizontalDivider()
@@ -408,7 +350,7 @@ fun SettingsScreen(
 
                 HorizontalDivider()
 
-                Text("Budget Limits", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text("Budgets & Approx. Balance", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = dailyRupees,
@@ -425,17 +367,34 @@ fun SettingsScreen(
                         modifier = Modifier.weight(1f)
                     )
                 }
+                OutlinedTextField(
+                    value = balanceRupees,
+                    onValueChange = { balanceRupees = it.filter(Char::isDigit) },
+                    label = { Text("Approx. Balance (₹, optional)") },
+                    supportingText = {
+                        Text("Updates automatically from debit & credit alerts (estimate only, not exact bank balance).")
+                    },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                val currentBalText = prefs.approxBalancePaise?.let { (it / 100L).toString() } ?: ""
+                val budgetChanged = dailyRupees != (prefs.dailyLimitPaise / 100L).toString() ||
+                    monthlyRupees != (prefs.monthlyLimitPaise / 100L).toString() ||
+                    balanceRupees != currentBalText
                 Button(
+                    enabled = budgetChanged,
                     onClick = {
                         val d = (dailyRupees.toLongOrNull() ?: 500L).coerceAtLeast(1L) * 100L
                         val m = (monthlyRupees.toLongOrNull() ?: 15000L).coerceAtLeast(1L) * 100L
+                        val b = balanceRupees.toLongOrNull()?.times(100L)
                         scope.launch {
                             onSaveBudgets(d, m)
-                            statusBanner = "Budgets saved"
+                            onSaveApproxBalance(b)
+                            statusBanner = "Budgets & balance saved"
                         }
                     }
                 ) {
-                    Text("Save Budgets")
+                    Text(if (budgetChanged) "Save Budget & Balance" else "Saved ✓")
                 }
 
                 HorizontalDivider()
@@ -455,7 +414,11 @@ fun SettingsScreen(
                         modifier = Modifier.weight(1f)
                     )
                 }
+                val savedP0Label = presets.getOrNull(0)?.label ?: "Tea"
+                val savedP0Amt = ((presets.getOrNull(0)?.amountPaise ?: 2000L) / 100L).toString()
+                val presetChanged = p0Label.trim() != savedP0Label || p0Amt != savedP0Amt
                 Button(
+                    enabled = presetChanged,
                     onClick = {
                         val updated = presets.toMutableList()
                         if (updated.isNotEmpty()) {
@@ -470,19 +433,110 @@ fun SettingsScreen(
                         }
                     }
                 ) {
-                    Text("Save Preset")
+                    Text(if (presetChanged) "Save Preset" else "Saved ✓")
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = "App Updates",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "Current version: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                val statusText = when (updateUiState) {
+                    is UpdateUiState.Idle -> "Tap below to check for the latest release."
+                    is UpdateUiState.Checking -> "Checking GitHub Releases..."
+                    is UpdateUiState.UpToDate -> "You are on the latest version."
+                    is UpdateUiState.Available -> "Update available: ${updateUiState.metadata.versionName}"
+                    is UpdateUiState.Error -> updateUiState.message
+                }
+                Text(
+                    text = statusText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (updateUiState is UpdateUiState.Error) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = onCheckForUpdates,
+                        enabled = updateUiState !is UpdateUiState.Checking
+                    ) {
+                        Text(if (updateUiState is UpdateUiState.Checking) "Checking..." else "Check for Updates")
+                    }
+                    if (updateUiState is UpdateUiState.Available) {
+                        OutlinedButton(onClick = onOpenUpdateDialog) {
+                            Text("View Update")
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        SectionHeader(icon = Icons.Rounded.AccountCircle, title = "Account")
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = when {
+                        !cloudConfigured -> "Local Device Only"
+                        prefs.isGoogleLinked -> "Google Account Linked (Auto-Sync Active)"
+                        else -> "Automatic Cloud Backup Active"
+                    },
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                if (cloudConfigured && !prefs.isGoogleLinked) {
+                    Text(
+                        text = "Link your Google account to recover your spending history if you switch phones.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Button(
+                        onClick = { scope.launch { statusBanner = onLinkGoogle() } },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Link Google Account")
+                    }
+                }
+                OutlinedButton(
+                    onClick = { showDeleteConfirm = true },
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Delete My Cloud & Local Data")
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(16.dp))
     }
 
     if (showDeleteConfirm) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
             title = { Text("Delete Account & Data?") },
-            text = { Text("This permanently deletes your cloud transactions, consent logs, auth account, and local database.") },
+            text = { Text("This permanently deletes your cloud transactions, auth account, and local database.") },
             confirmButton = {
                 Button(
                     onClick = {

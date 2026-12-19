@@ -5,6 +5,7 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
 import com.roastspend.app.RoastSpendApp
+import com.roastspend.app.domain.dedup.DedupResult
 import com.roastspend.app.domain.parser.NotificationParser
 import com.roastspend.app.domain.parser.PackageWhitelist
 import kotlinx.coroutines.CoroutineScope
@@ -42,15 +43,60 @@ class UpiNotificationListenerService : NotificationListenerService() {
 
         val app = applicationContext as? RoastSpendApp ?: return
         if (parsed == null) {
+            val credit = NotificationParser.parseCredit(
+                packageName = packageName,
+                title = title,
+                text = text,
+                bigText = bigText,
+                postTimeMs = sbn.postTime
+            )
+            if (credit != null) {
+                serviceScope.launch {
+                    runCatching { app.container.spendRepository.onMoneyCredited(credit.amountPaise) }
+                        .onSuccess {
+                            DetectionDiagnostics.reportUpi(
+                                eventReceived = true,
+                                detailsAvailable = true,
+                                transactionRecognized = true,
+                                status = DiagnosticStatus.TRANSACTION_SAVED,
+                                timestampMs = sbn.postTime
+                            )
+                        }
+                }
+                return
+            }
             if (isRedactedUpiNotification(packageName, title, text, bigText)) {
+                DetectionDiagnostics.reportUpi(
+                    eventReceived = true,
+                    detailsAvailable = false,
+                    transactionRecognized = false,
+                    status = DiagnosticStatus.DETAILS_UNAVAILABLE,
+                    timestampMs = sbn.postTime
+                )
                 app.container.roastBannerNotifier.showRedactedPaymentPrompt(friendlyAppName(packageName))
+            } else {
+                DetectionDiagnostics.reportUpi(
+                    eventReceived = true,
+                    detailsAvailable = true,
+                    transactionRecognized = false,
+                    status = DiagnosticStatus.UNSUPPORTED_FORMAT,
+                    timestampMs = sbn.postTime
+                )
             }
             return
         }
 
         serviceScope.launch {
             runCatching {
-                app.container.spendRepository.ingestNotification(parsed)
+                val res = app.container.spendRepository.ingestNotification(parsed)
+                val ok = res is DedupResult.Inserted || res is DedupResult.Merged
+                DetectionDiagnostics.reportUpi(
+                    eventReceived = true,
+                    detailsAvailable = true,
+                    transactionRecognized = ok,
+                    status = if (ok) DiagnosticStatus.TRANSACTION_SAVED else DiagnosticStatus.WORKING,
+                    timestampMs = sbn.postTime
+                )
             }.onFailure { err ->
                 Log.w(TAG, "Failed to ingest parsed notification", err)
             }

@@ -1,0 +1,9 @@
+{
+  "versionCode": 2,
+  "versionName": "1.0.2",
+  "minSupportedVersionCode": 1,
+  "apkUrl": "https://github.com/PavanKumarKillana/PaisaPulse/releases/download/v1.0.2/app-release.apk",
+  "sha256": "c9d196fea9df1582a0e8198bb069a97f5bf9719107c903c9e814d394b84ae070",
+  "fileSizeBytes": 5470501,
+  "releaseNotes": "- Dual UPI notification & messaging-app-independent Bank SMS tracking\n- Separate UPI & Bank SMS setup + live Detection Setup Test screen\n- Approximate balance tracking & streamlined Settings"
+}

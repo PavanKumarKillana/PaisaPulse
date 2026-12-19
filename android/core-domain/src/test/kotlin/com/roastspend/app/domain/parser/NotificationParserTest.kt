@@ -191,4 +191,77 @@ class NotificationParserTest {
         assertEquals("Tea Point", result.merchantRaw)
         assertEquals("435218901122", result.utr)
     }
+
+    @Test
+    fun `parseCredit detects credited and deposited alerts`() {
+        val c1 = NotificationParser.parseCredit(
+            "com.google.android.apps.messaging",
+            "HDFC",
+            "Rs.500.00 credited to your A/C XX1234",
+            null,
+            1000L
+        )
+        assertNotNull(c1)
+        assertEquals(50_000L, c1!!.amountPaise)
+
+        val c2 = NotificationParser.parseCredit(
+            "com.phonepe.app",
+            null,
+            "Received ₹250 from Ramesh",
+            null,
+            2000L
+        )
+        assertNotNull(c2)
+        assertEquals(25_000L, c2!!.amountPaise)
+    }
+
+    @Test
+    fun `parseSmsDebit works independent of messaging app package`() {
+        val sms = NotificationParser.parseSmsDebit(
+            sender = "VM-HDFCBK",
+            body = "Sent Rs.145.00 From HDFC Bank A/C *1234 To Tea Point On 19/12/26 Ref 435218901234",
+            timestampMs = 1734600000000L
+        )
+        assertNotNull(sms)
+        assertEquals(14500L, sms!!.amountPaise)
+        assertEquals("Tea Point", sms.merchantRaw)
+    }
+
+    @Test
+    fun `parseSmsCredit detects bank credit SMS`() {
+        val credit = NotificationParser.parseSmsCredit(
+            sender = "AX-AXISBK",
+            body = "Your A/C XX9988 is credited with INR 2,500.00 on 19-Dec-26.",
+            timestampMs = 1734600005000L
+        )
+        assertNotNull(credit)
+        assertEquals(250_000L, credit!!.amountPaise)
+    }
+
+    @Test
+    fun `rejects failed declined OTP and generic redacted notifications`() {
+        assertNull(
+            NotificationParser.parseSmsDebit(
+                "VM-SBIINB",
+                "Transaction of Rs.500.00 failed due to insufficient balance.",
+                1000L
+            )
+        )
+        assertNull(
+            NotificationParser.parseSmsCredit(
+                "JM-HDFCBK",
+                "OTP is 482910 for Rs.500.00 credited request. Do not share.",
+                1000L
+            )
+        )
+        assertNull(
+            NotificationParser.parse(
+                "com.phonepe.app",
+                "PhonePe",
+                "Notification from PhonePe",
+                null,
+                1000L
+            )
+        )
+    }
 }

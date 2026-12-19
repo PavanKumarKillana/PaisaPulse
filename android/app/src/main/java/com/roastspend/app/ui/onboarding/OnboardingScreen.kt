@@ -28,22 +28,33 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.roastspend.app.service.NotificationListenerHealth
 
 @Composable
 fun OnboardingScreen(
     listenerEnabled: Boolean,
+    smsPermissionGranted: Boolean,
+    onSmsPermissionResult: (Boolean) -> Unit,
+    onOpenSetupTest: () -> Unit,
     onContinue: () -> Unit
 ) {
     val context = LocalContext.current
     var confirmed18Plus by remember { mutableStateOf(false) }
     var notifPermissionAsked by remember { mutableStateOf(Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) }
+    var settingsFallbackMessage by remember { mutableStateOf<String?>(null) }
 
     val notifLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) {
         notifPermissionAsked = true
+    }
+
+    val smsLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        onSmsPermissionResult(granted)
     }
 
     Column(
@@ -53,44 +64,88 @@ fun OnboardingScreen(
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text("Welcome to PaisaPulse", style = MaterialTheme.typography.headlineMedium)
+        Text("Welcome to PaisaPulse", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text(
-            "Your smart UPI expense tracker with habit alerts & regional voice feedback.",
+            "Smart UPI & bank expense tracking with habit alerts and regional voice feedback.",
             style = MaterialTheme.typography.bodyMedium
         )
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("How your data is handled", style = MaterialTheme.typography.titleMedium)
+                Text("Privacy & Data Handling", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "• PaisaPulse reads payment alerts locally from PhonePe, GPay, Paytm, BHIM, and Messages.\n" +
-                        "• Only amount, category, masked merchant label, time bucket, and timestamp are saved.\n" +
-                        "• Raw notification text, phone numbers, account numbers, and UTRs are NEVER uploaded.\n" +
-                        "• The app works 100% offline without sign-in.",
+                    "• All transaction parsing happens locally on your phone.\n" +
+                        "• Only amount, category, masked merchant label, and timestamp are saved.\n" +
+                        "• Full SMS bodies, raw notification text, OTPs, account numbers, and phone numbers are NEVER logged or uploaded.\n" +
+                        "• PaisaPulse never requests Contacts or Call Logs, and works 100% offline.",
                     style = MaterialTheme.typography.bodySmall
                 )
             }
         }
 
+        // Section 1: UPI Notification Tracking
         Card(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Optional Permissions", style = MaterialTheme.typography.titleMedium)
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("1. UPI Notification Tracking", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Reads payment alerts from PhonePe, GPay, Paytm, and BHIM. Payment apps or lock-screen privacy may hide details on some phones—you do NOT need to disable App Lock or biometrics.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 OutlinedButton(
-                    onClick = { context.startActivity(NotificationListenerHealth.settingsIntent()) },
+                    onClick = {
+                        val opened = NotificationListenerHealth.openSafely(
+                            context,
+                            NotificationListenerHealth.settingsIntent(),
+                            NotificationListenerHealth.appDetailsSettingsIntent(context)
+                        )
+                        if (!opened) {
+                            settingsFallbackMessage = "Open Android Settings > Apps > Special app access > Notification access."
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(if (listenerEnabled) "UPI Notification Access: Active ✓" else "Enable UPI Notification Access")
+                    Text(if (listenerEnabled) "UPI Notification Access: Active ✓" else "Open Notification Access Settings")
                 }
-
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    OutlinedButton(
-                        onClick = { notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(if (notifPermissionAsked) "Roast Banner Permission Requested ✓" else "Allow Roast Banner Notifications")
-                    }
+                settingsFallbackMessage?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
             }
+        }
+
+        // Section 2: Bank Transaction SMS Tracking
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("2. Bank Transaction SMS (Optional)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Listens only to incoming bank debit/credit SMS (RECEIVE_SMS), independent of your messaging app (Google, Samsung, Vivo, or Xiaomi Messages). Never reads old SMS history. Note: Direct GitHub APKs support this, while Google Play builds may restrict SMS permissions—manual quick-add always works if skipped.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedButton(
+                    onClick = { smsLauncher.launch(Manifest.permission.RECEIVE_SMS) },
+                    enabled = !smsPermissionGranted,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (smsPermissionGranted) "Bank SMS Permission: Granted ✓" else "Allow Incoming Bank SMS")
+                }
+            }
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            OutlinedButton(
+                onClick = { notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (notifPermissionAsked) "Alert Banner Permission Requested ✓" else "Allow Spending Alert Banners")
+            }
+        }
+
+        OutlinedButton(
+            onClick = onOpenSetupTest,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Test UPI & Bank SMS Detection")
         }
 
         Row(
@@ -107,7 +162,7 @@ fun OnboardingScreen(
             )
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(4.dp))
 
         Button(
             onClick = onContinue,

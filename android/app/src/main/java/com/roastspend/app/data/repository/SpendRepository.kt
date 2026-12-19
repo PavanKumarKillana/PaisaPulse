@@ -49,6 +49,9 @@ class SpendRepository(
         )
         val result = dedupEngine.ingest(record)
         if (result is DedupResult.Inserted) {
+            if (record.transactionStatus == TransactionStatus.NORMAL) {
+                prefs.adjustApproxBalance(-record.amountPaise)
+            }
             onDataChanged?.invoke()
             evaluateAndDeliverRoast(result.record)
         }
@@ -79,10 +82,35 @@ class SpendRepository(
         )
         val result = dedupEngine.ingest(record)
         if (result is DedupResult.Inserted) {
+            prefs.adjustApproxBalance(-record.amountPaise)
             onDataChanged?.invoke()
             evaluateAndDeliverRoast(result.record)
         }
         return result
+    }
+
+    suspend fun onMoneyCredited(amountPaise: Long) {
+        prefs.adjustApproxBalance(amountPaise)
+        val userPrefs = prefs.prefsFlow.first()
+        val rupees = amountPaise / 100L
+        val variant = if ((System.currentTimeMillis() / 1000L) % 2L == 0L) "02" else "01"
+        val creditRoast = RoastEngine.evaluate(
+            todaySpentPaise = 0L,
+            dailyLimitPaise = userPrefs.dailyLimitPaise,
+            detectedHabit = null,
+            variantIndex = if (variant == "02") 2 else 1,
+            voiceMode = com.roastspend.app.domain.roast.VoiceMode.NORMAL,
+            personality = userPrefs.roastPersonality
+        ).copy(
+            message = "+₹$rupees credited to your account! Keep your daily budget on track.",
+            audioClipName = "roast_te_normal_chill_save_$variant"
+        )
+
+        val outcome = voiceProvider?.playRoast(creditRoast, userPrefs, bypassCooldown = false)
+        val voicePlayed = outcome is VoicePlaybackOutcome.Played
+        if (userPrefs.roastNotificationsEnabled) {
+            bannerNotifier?.showFallbackBanner(creditRoast, silent = voicePlayed)
+        }
     }
 
     suspend fun updateTransactionMapping(
@@ -163,7 +191,7 @@ class SpendRepository(
         val lastMessage = todayLogs.firstOrNull()?.message
         val variantIndex = todayLogs.size + 1
 
-        val roast = RoastEngine.evaluate(
+        val rawRoast = RoastEngine.evaluate(
             todaySpentPaise = todaySpentPaise,
             dailyLimitPaise = userPrefs.dailyLimitPaise,
             detectedHabit = detectedHabit,
@@ -178,6 +206,12 @@ class SpendRepository(
             sameDaySameLabelCount = sameDaySameLabelCount,
             todayTxCount = todayTxCount
         )
+        val balPaise = userPrefs.approxBalancePaise
+        val roast = if (balPaise != null && balPaise <= userPrefs.dailyLimitPaise) {
+            rawRoast.copy(message = "${rawRoast.message} (Est. balance ~₹${balPaise / 100L})")
+        } else {
+            rawRoast
+        }
 
         db.roastLogDao().insert(
             RoastLogEntity(

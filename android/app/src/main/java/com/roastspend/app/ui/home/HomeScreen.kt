@@ -179,6 +179,34 @@ fun HomeScreen(
                         color = Color(0xFFCBD5E1),
                         style = MaterialTheme.typography.bodySmall
                     )
+
+                    prefs.approxBalancePaise?.let { balPaise ->
+                        val balRupees = balPaise / 100L
+                        val dailyRupees = (prefs.dailyLimitPaise / 100L).coerceAtLeast(1L)
+                        val daysCover = (balRupees / dailyRupees).coerceAtLeast(0L)
+                        val ratioText = when {
+                            balPaise <= 0L -> "Est. balance depleted"
+                            balPaise <= prefs.dailyLimitPaise -> "Tight vs daily budget (~$daysCover day cover)"
+                            else -> "~$daysCover days at daily budget"
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Approx. Balance: ~₹$balRupees (est.)",
+                                color = Color(0xFFE2E8F0),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = ratioText,
+                                color = if (balPaise <= prefs.dailyLimitPaise) Color(0xFFFBBF24) else Color(0xFF94A3B8),
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -199,7 +227,7 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Voice Insight",
+                            text = "Daily Insight",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.secondary
@@ -250,7 +278,7 @@ fun HomeScreen(
                                 }
                             }
                         ) {
-                            Text("Replay Voice")
+                            Text("Listen Again")
                         }
                         replayStatus?.let {
                             Text(

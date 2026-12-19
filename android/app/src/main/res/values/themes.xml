@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.PaisaPulse.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#0B1120</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="postSplashScreenTheme">@android:style/Theme.Material.NoActionBar</item>
+    </style>
+</resources>

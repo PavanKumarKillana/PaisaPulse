@@ -39,11 +39,11 @@ object PackageWhitelist {
 object NotificationParser {
 
     private val DEBIT_SIGNAL_REGEX = Regex(
-        """(?i)\b(?:paid|sent|debited|spent|transferred|payment\s+of|deducted)\b"""
+        """(?i)\b(?:paid|sent|debited|spent|transferred|payment\s+of|deducted|withdrawn)\b"""
     )
 
     private val HARD_REJECT_REGEX = Regex(
-        """(?i)\b(?:credited\s+to\s+(?:your|a/c|acct|account)|received\s+(?:from|in)|otp|one\s+time\s+password|requesting|collect\s+request|mandate)\b"""
+        """(?i)\b(?:credited\s+to\s+(?:your|a/c|acct|account)|credited\s+(?:with|by)\s+(?:rs\.?|inr|₹)|received\s+(?:from|in)|otp|one\s+time\s+password|verification\s+code|requesting|collect\s+request|mandate|failed|declined|unsuccessful)\b"""
     )
 
     private val PROMO_REJECT_REGEX = Regex(
@@ -87,6 +87,21 @@ object NotificationParser {
             .distinct()
             .joinToString("\n")
 
+        return parseDebitBody(combined, postTimeMs)
+    }
+
+    fun parseSmsDebit(
+        sender: String?,
+        body: String,
+        timestampMs: Long
+    ): ParsedTransaction? {
+        val combined = listOfNotNull(sender?.trim(), body.trim())
+            .filter { it.isNotEmpty() }
+            .joinToString("\n")
+        return parseDebitBody(combined, timestampMs)
+    }
+
+    private fun parseDebitBody(combined: String, timestampMs: Long): ParsedTransaction? {
         if (combined.isBlank()) return null
         if (HARD_REJECT_REGEX.containsMatchIn(combined)) return null
 
@@ -122,7 +137,7 @@ object NotificationParser {
             amountPaise = amountPaise,
             merchantRaw = maskedMerchant,
             utr = utr,
-            spentAtMs = postTimeMs,
+            spentAtMs = timestampMs,
             source = TransactionSource.NOTIFICATION,
             transactionStatus = TransactionStatus.NORMAL
         )
@@ -134,5 +149,60 @@ object NotificationParser {
             val handle = match.groupValues[3]
             "******$lastFour$handle"
         }
+    }
+
+    private val CREDIT_SIGNAL_REGEX = Regex(
+        """(?i)\b(?:credited\s+to\s+(?:your|a/c|acct|account)|credited\s+(?:with|by)\s+(?:rs\.?|inr|₹)|deposited\s+(?:in|to)|received\s+(?:rs\.?|inr|₹|[0-9]))\b"""
+    )
+
+    fun parseCredit(
+        packageName: String,
+        title: String?,
+        text: String?,
+        bigText: String?,
+        postTimeMs: Long
+    ): ParsedTransaction? {
+        if (!PackageWhitelist.isAllowed(packageName)) return null
+        val combined = listOfNotNull(title, text, bigText)
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .joinToString("\n")
+        return parseCreditBody(combined, postTimeMs)
+    }
+
+    fun parseSmsCredit(
+        sender: String?,
+        body: String,
+        timestampMs: Long
+    ): ParsedTransaction? {
+        val combined = listOfNotNull(sender?.trim(), body.trim())
+            .filter { it.isNotEmpty() }
+            .joinToString("\n")
+        return parseCreditBody(combined, timestampMs)
+    }
+
+    private fun parseCreditBody(combined: String, timestampMs: Long): ParsedTransaction? {
+        if (combined.isBlank()) return null
+        if (!CREDIT_SIGNAL_REGEX.containsMatchIn(combined)) return null
+        if (Regex("""(?i)\b(?:otp|one\s+time\s+password|verification\s+code|requesting|collect\s+request|failed|declined|unsuccessful)\b""").containsMatchIn(combined)) {
+            return null
+        }
+
+        val amountMatch = AMOUNT_REGEX.find(combined) ?: return null
+        val amountClean = amountMatch.groupValues[1].replace(",", "")
+        val amountPaise = runCatching {
+            BigDecimal(amountClean).multiply(BigDecimal(100)).longValueExact()
+        }.getOrNull() ?: return null
+        if (amountPaise <= 0L) return null
+
+        return ParsedTransaction(
+            amountPaise = amountPaise,
+            merchantRaw = "Money Credited",
+            utr = null,
+            spentAtMs = timestampMs,
+            source = TransactionSource.NOTIFICATION,
+            transactionStatus = TransactionStatus.NORMAL
+        )
     }
 }

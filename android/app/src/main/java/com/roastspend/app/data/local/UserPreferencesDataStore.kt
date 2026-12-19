@@ -48,7 +48,11 @@ data class UserPrefs(
     val supabaseUserId: String? = null,
     val isGoogleLinked: Boolean = false,
     val lastSyncedAtMs: Long? = null,
-    val consentSyncedAtMs: Long? = null
+    val consentSyncedAtMs: Long? = null,
+    val lastUpdateCheckMs: Long? = null,
+    val cachedUpdateJson: String? = null,
+    val dismissedUpdateVersionCode: Int? = null,
+    val approxBalancePaise: Long? = null
 ) {
     fun parsedPresets(): List<PresetChip> {
         return runCatching { Json.decodeFromString<List<PresetChip>>(presetChipsJson) }
@@ -79,6 +83,10 @@ class UserPreferencesDataStore(private val context: Context) {
         val IS_GOOGLE_LINKED = booleanPreferencesKey("is_google_linked")
         val LAST_SYNCED_AT_MS = longPreferencesKey("last_synced_at_ms")
         val CONSENT_SYNCED_AT_MS = longPreferencesKey("consent_synced_at_ms")
+        val LAST_UPDATE_CHECK_MS = longPreferencesKey("last_update_check_ms")
+        val CACHED_UPDATE_JSON = stringPreferencesKey("cached_update_json")
+        val DISMISSED_UPDATE_VERSION_CODE = intPreferencesKey("dismissed_update_version_code")
+        val APPROX_BALANCE_PAISE = longPreferencesKey("approx_balance_paise")
     }
 
     val prefsFlow: Flow<UserPrefs> = context.userPrefsDataStore.data.map { prefs ->
@@ -107,7 +115,11 @@ class UserPreferencesDataStore(private val context: Context) {
             supabaseUserId = prefs[Keys.SUPABASE_USER_ID],
             isGoogleLinked = prefs[Keys.IS_GOOGLE_LINKED] ?: false,
             lastSyncedAtMs = prefs[Keys.LAST_SYNCED_AT_MS],
-            consentSyncedAtMs = prefs[Keys.CONSENT_SYNCED_AT_MS]
+            consentSyncedAtMs = prefs[Keys.CONSENT_SYNCED_AT_MS],
+            lastUpdateCheckMs = prefs[Keys.LAST_UPDATE_CHECK_MS],
+            cachedUpdateJson = prefs[Keys.CACHED_UPDATE_JSON],
+            dismissedUpdateVersionCode = prefs[Keys.DISMISSED_UPDATE_VERSION_CODE],
+            approxBalancePaise = prefs[Keys.APPROX_BALANCE_PAISE]
         )
     }
 
@@ -197,6 +209,40 @@ class UserPreferencesDataStore(private val context: Context) {
 
     suspend fun clearAllForAccountDeletion() {
         context.userPrefsDataStore.edit { it.clear() }
+    }
+
+    suspend fun saveUpdateCheckResult(checkedAtMs: Long, cachedJson: String?) {
+        context.userPrefsDataStore.edit { prefs ->
+            prefs[Keys.LAST_UPDATE_CHECK_MS] = checkedAtMs
+            if (cachedJson != null) {
+                prefs[Keys.CACHED_UPDATE_JSON] = cachedJson
+            } else {
+                prefs.remove(Keys.CACHED_UPDATE_JSON)
+            }
+        }
+    }
+
+    suspend fun dismissUpdateVersion(versionCode: Int) {
+        context.userPrefsDataStore.edit { prefs ->
+            prefs[Keys.DISMISSED_UPDATE_VERSION_CODE] = versionCode
+        }
+    }
+
+    suspend fun updateApproxBalance(balancePaise: Long?) {
+        context.userPrefsDataStore.edit { prefs ->
+            if (balancePaise != null) {
+                prefs[Keys.APPROX_BALANCE_PAISE] = balancePaise
+            } else {
+                prefs.remove(Keys.APPROX_BALANCE_PAISE)
+            }
+        }
+    }
+
+    suspend fun adjustApproxBalance(deltaPaise: Long) {
+        context.userPrefsDataStore.edit { prefs ->
+            val current = prefs[Keys.APPROX_BALANCE_PAISE] ?: return@edit
+            prefs[Keys.APPROX_BALANCE_PAISE] = current + deltaPaise
+        }
     }
 
     companion object {

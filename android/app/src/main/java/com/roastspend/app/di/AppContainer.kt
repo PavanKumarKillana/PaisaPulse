@@ -8,6 +8,7 @@ import com.roastspend.app.data.remote.CloudSyncGateway
 import com.roastspend.app.data.remote.SupabaseCloudSyncGateway
 import com.roastspend.app.data.remote.SyncOrchestrator
 import com.roastspend.app.data.repository.SpendRepository
+import com.roastspend.app.data.update.UpdateManager
 import com.roastspend.app.domain.roast.AndroidRoastBannerNotifier
 import com.roastspend.app.domain.roast.LocalMp3RoastVoiceProvider
 import com.roastspend.app.domain.roast.RoastBannerNotifier
@@ -42,5 +43,8 @@ class AppContainer(context: Context) {
                 }
             }
         )
+    }
+    val updateManager: UpdateManager by lazy {
+        UpdateManager(appContext, userPreferences)
     }
 }

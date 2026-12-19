@@ -1,10 +1,19 @@
 package com.roastspend.app
 
+import android.Manifest
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -30,13 +39,17 @@ import com.roastspend.app.data.remote.DeleteAccountOutcome
 import com.roastspend.app.data.remote.GoogleAuthHelper
 import com.roastspend.app.data.remote.LinkAccountOutcome
 import com.roastspend.app.data.remote.SyncOutcome
+import com.roastspend.app.data.update.UpdateCheckWorker
+import com.roastspend.app.data.update.UpdateUiState
 import com.roastspend.app.domain.parser.TransactionSource
 import com.roastspend.app.service.NotificationListenerHealth
 import com.roastspend.app.ui.home.HomeScreen
 import com.roastspend.app.ui.insights.InsightsScreen
 import com.roastspend.app.ui.onboarding.OnboardingScreen
+import com.roastspend.app.ui.onboarding.SetupTestScreen
 import com.roastspend.app.ui.settings.SettingsScreen
 import com.roastspend.app.ui.theme.RoastSpendTheme
+import com.roastspend.app.ui.update.UpdateDialog
 import com.roastspend.app.widget.SpendPulseWidget
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -44,8 +57,10 @@ import java.time.ZoneId
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         val container = (application as RoastSpendApp).container
+        UpdateCheckWorker.schedule(this)
 
         setContent {
             val defaultPrefs = remember {
@@ -70,12 +85,22 @@ class MainActivity : ComponentActivity() {
                 var listenerEnabled by remember {
                     mutableStateOf(NotificationListenerHealth.isEnabled(this))
                 }
+                var smsPermissionGranted by remember {
+                    mutableStateOf(NotificationListenerHealth.hasReceiveSmsPermission(this))
+                }
+                var showSetupTest by remember { mutableStateOf(false) }
+                val smsLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.RequestPermission()
+                ) { granted ->
+                    smsPermissionGranted = granted
+                }
                 val lifecycleOwner = LocalLifecycleOwner.current
 
                 DisposableEffect(lifecycleOwner) {
                     val observer = LifecycleEventObserver { _, event ->
                         if (event == Lifecycle.Event.ON_RESUME) {
                             listenerEnabled = NotificationListenerHealth.isEnabled(this@MainActivity)
+                            smsPermissionGranted = NotificationListenerHealth.hasReceiveSmsPermission(this@MainActivity)
                         }
                     }
                     lifecycleOwner.lifecycle.addObserver(observer)
@@ -84,11 +109,38 @@ class MainActivity : ComponentActivity() {
 
                 LaunchedEffect(Unit) {
                     container.userPreferences.getOrCreateInstallationUuid()
+                    container.updateManager.checkForUpdates(force = false)
                 }
 
-                if (!prefs.onboardingCompleted) {
+                val updateUiState by container.updateManager.uiState.collectAsState()
+                val downloadState by container.updateManager.downloadState.collectAsState()
+                val showUpdateDialog by container.updateManager.showDialog.collectAsState()
+                val availableUpdate = updateUiState as? UpdateUiState.Available
+                if (showUpdateDialog && availableUpdate != null) {
+                    UpdateDialog(
+                        metadata = availableUpdate.metadata,
+                        isMandatory = availableUpdate.isMandatory,
+                        downloadState = downloadState,
+                        onStartDownload = { container.updateManager.startDownload(availableUpdate.metadata) },
+                        onCancelDownload = { container.updateManager.cancelDownload() },
+                        onInstallApk = { apkFile -> container.updateManager.installDownloadedApk(apkFile) },
+                        onDismiss = { container.updateManager.dismissOptionalUpdate(availableUpdate.metadata.versionCode) }
+                    )
+                }
+
+                if (showSetupTest) {
+                    SetupTestScreen(
+                        listenerEnabled = listenerEnabled,
+                        smsPermissionGranted = smsPermissionGranted,
+                        onRequestSmsPermission = { smsLauncher.launch(Manifest.permission.RECEIVE_SMS) },
+                        onClose = { showSetupTest = false }
+                    )
+                } else if (!prefs.onboardingCompleted) {
                     OnboardingScreen(
                         listenerEnabled = listenerEnabled,
+                        smsPermissionGranted = smsPermissionGranted,
+                        onSmsPermissionResult = { granted -> smsPermissionGranted = granted },
+                        onOpenSetupTest = { showSetupTest = true },
                         onContinue = {
                             scope.launch {
                                 container.userPreferences.completeOnboarding(confirmed18Plus = true)
@@ -130,19 +182,19 @@ class MainActivity : ComponentActivity() {
                                 NavigationBarItem(
                                     selected = selectedTab == 0,
                                     onClick = { selectedTab = 0 },
-                                    icon = { Text("●") },
+                                    icon = { Icon(Icons.Rounded.Home, contentDescription = "Home") },
                                     label = { Text("Home") }
                                 )
                                 NavigationBarItem(
                                     selected = selectedTab == 1,
                                     onClick = { selectedTab = 1 },
-                                    icon = { Text("▲") },
+                                    icon = { Icon(Icons.Rounded.Info, contentDescription = "Insights") },
                                     label = { Text("Insights") }
                                 )
                                 NavigationBarItem(
                                     selected = selectedTab == 2,
                                     onClick = { selectedTab = 2 },
-                                    icon = { Text("⚙") },
+                                    icon = { Icon(Icons.Rounded.Settings, contentDescription = "Settings") },
                                     label = { Text("Settings") }
                                 )
                             }
@@ -174,9 +226,22 @@ class MainActivity : ComponentActivity() {
                                     prefs = prefs,
                                     listenerEnabled = listenerEnabled,
                                     cloudConfigured = container.cloudSyncGateway.isConfigured,
+                                    updateUiState = updateUiState,
+                                    onCheckForUpdates = {
+                                        scope.launch { container.updateManager.checkForUpdates(force = true) }
+                                    },
+                                    onOpenUpdateDialog = {
+                                        container.updateManager.openUpdateDialog()
+                                    },
+                                    onOpenSetupTest = {
+                                        showSetupTest = true
+                                    },
                                     onSaveBudgets = { d, m ->
                                         container.userPreferences.updateBudgets(d, m)
                                         runCatching { SpendPulseWidget().updateAll(this@MainActivity) }
+                                    },
+                                    onSaveApproxBalance = { b ->
+                                        container.userPreferences.updateApproxBalance(b)
                                     },
                                     onSaveVoice = { v, qs, qe, mode, personality, notifsEnabled ->
                                         container.userPreferences.updateVoiceSettings(
