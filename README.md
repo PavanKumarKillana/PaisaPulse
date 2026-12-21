@@ -61,4 +61,4 @@ PaisaPulse automatically detects everyday UPI and bank debit alerts locally on y
 - **App Lock / Hidden Notifications:** If Android hides notification content (*"Notification from PhonePe"*), PaisaPulse cannot read the amount automatically and instead shows a 1-tap prompt to log it manually.
 - **Voice Language:** V1 bundled voice clips are in Telugu/Tenglish.
 - **Feedback & Issues:** Open an issue on [GitHub Issues](https://github.com/PavanKumarKillana/payment-track/issues).
-](https://github.com/PavanKumarKillana/PaisaPulse?utm_source=chatgpt.com)
+(https://github.com/PavanKumarKillana/PaisaPulse)
