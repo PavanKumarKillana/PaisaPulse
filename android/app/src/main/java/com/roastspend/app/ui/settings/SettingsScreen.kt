@@ -67,6 +67,7 @@ import kotlinx.coroutines.launch
 fun SettingsScreen(
     prefs: UserPrefs,
     listenerEnabled: Boolean,
+    smsPermissionGranted: Boolean,
     cloudConfigured: Boolean,
     updateUiState: UpdateUiState = UpdateUiState.Idle,
     onCheckForUpdates: () -> Unit = {},
@@ -152,14 +153,30 @@ fun SettingsScreen(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "Needed to automatically detect PhonePe, GPay, Paytm, BHIM, and bank SMS alerts locally.",
+                    text = "Allows automatic capture from payment notifications. Bank SMS has a separate optional permission below.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (!listenerEnabled) {
-                    OutlinedButton(onClick = { context.startActivity(NotificationListenerHealth.settingsIntent()) }) {
+                    OutlinedButton(onClick = { NotificationListenerHealth.openSafely(context, NotificationListenerHealth.settingsIntent(), NotificationListenerHealth.appDetailsSettingsIntent(context)) }) {
                         Text("Open Notification Access Settings")
                     }
+                }
+
+                HorizontalDivider()
+
+                Text(
+                    text = if (smsPermissionGranted) "Bank SMS access: Allowed" else "Bank SMS access: Not enabled (optional)",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "PaisaPulse checks new bank transaction messages only when Android grants SMS permission.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (!smsPermissionGranted) {
+                    OutlinedButton(onClick = onOpenSetupTest) { Text("Set up Bank SMS") }
                 }
 
                 HorizontalDivider()

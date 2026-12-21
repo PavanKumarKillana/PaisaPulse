@@ -8,6 +8,12 @@ enum class TransactionSource {
     QUICK_ADD
 }
 
+enum class TransactionType {
+    DEBIT,
+    CREDIT,
+    UNKNOWN
+}
+
 enum class TransactionStatus {
     NORMAL,
     REFUND,
@@ -20,21 +26,9 @@ data class ParsedTransaction(
     val utr: String?,
     val spentAtMs: Long,
     val source: TransactionSource = TransactionSource.NOTIFICATION,
-    val transactionStatus: TransactionStatus = TransactionStatus.NORMAL
+    val transactionStatus: TransactionStatus = TransactionStatus.NORMAL,
+    val transactionType: TransactionType = TransactionType.UNKNOWN
 )
-
-object PackageWhitelist {
-    val ALLOWED_PACKAGES: Set<String> = setOf(
-        "com.phonepe.app",
-        "com.google.android.apps.nbu.paisa.user",
-        "net.one97.paytm",
-        "in.org.npci.upiapp",
-        "com.google.android.apps.messaging",
-        "com.samsung.android.messaging"
-    )
-
-    fun isAllowed(packageName: String): Boolean = packageName in ALLOWED_PACKAGES
-}
 
 object NotificationParser {
 
@@ -42,8 +36,16 @@ object NotificationParser {
         """(?i)\b(?:paid|sent|debited|spent|transferred|payment\s+of|deducted|withdrawn)\b"""
     )
 
+    private val USER_ACCOUNT_DEBIT_REGEX = Regex(
+        """(?i)\b(?:debited|deducted|withdrawn|spent)\b"""
+    )
+
+    private val PAYMENT_CONTEXT_REGEX = Regex(
+        """(?i)\b(?:upi|payment|account|a/c|acct|to|from|via|merchant|ref(?:erence)?|utr|txn)\b"""
+    )
+
     private val HARD_REJECT_REGEX = Regex(
-        """(?i)\b(?:credited\s+to\s+(?:your|a/c|acct|account)|credited\s+(?:with|by)\s+(?:rs\.?|inr|₹)|received\s+(?:from|in)|otp|one\s+time\s+password|verification\s+code|requesting|collect\s+request|mandate|failed|declined|unsuccessful)\b"""
+        """(?i)\b(?:credited\s+(?:to|in|into|with|by)|has\s+been\s+credited|is\s+credited|received\s+(?:from|in|rs\.?|inr|₹|[0-9])|payment\s+(?:of\s+(?:rs\.?|inr|₹)?\s*[0-9.,]+\s+)?received|sent\s+you|paid\s+you|transferred\s+to\s+(?:your|a/c|acct|account)|added\s+to\s+(?:your|a/c|acct|account)|otp|one\s+time\s+password|verification\s+code|requesting|collect\s+request|mandate|failed|declined|unsuccessful)\b"""
     )
 
     private val PROMO_REJECT_REGEX = Regex(
@@ -79,8 +81,6 @@ object NotificationParser {
         bigText: String?,
         postTimeMs: Long
     ): ParsedTransaction? {
-        if (!PackageWhitelist.isAllowed(packageName)) return null
-
         val combined = listOfNotNull(title, text, bigText)
             .map { it.trim() }
             .filter { it.isNotEmpty() }
@@ -110,6 +110,12 @@ object NotificationParser {
             if (PROMO_REJECT_REGEX.containsMatchIn(combined)) return null
             return null
         }
+        // Bare conversational phrases such as "paid Rs 100" are ambiguous. Require a
+        // recipient, account, payment rail, or reference unless the user's account is
+        // explicitly described as debited/deducted/withdrawn/spent.
+        if (!USER_ACCOUNT_DEBIT_REGEX.containsMatchIn(combined) && !PAYMENT_CONTEXT_REGEX.containsMatchIn(combined)) {
+            return null
+        }
 
         val amountMatch = AMOUNT_REGEX.find(combined) ?: return null
         val amountClean = amountMatch.groupValues[1].replace(",", "")
@@ -118,11 +124,6 @@ object NotificationParser {
         }.getOrNull() ?: return null
 
         if (amountPaise <= 0L) return null
-
-        val utrMatch = UTR_REGEX.find(combined)
-        val utr = utrMatch?.let { match ->
-            match.groupValues[1].ifEmpty { match.groupValues[2] }
-        }?.takeIf { it.isNotBlank() }
 
         val rawMerchant = MERCHANT_PATTERNS
             .firstNotNullOfOrNull { pattern ->
@@ -136,10 +137,11 @@ object NotificationParser {
         return ParsedTransaction(
             amountPaise = amountPaise,
             merchantRaw = maskedMerchant,
-            utr = utr,
+            utr = extractUtr(combined),
             spentAtMs = timestampMs,
             source = TransactionSource.NOTIFICATION,
-            transactionStatus = TransactionStatus.NORMAL
+            transactionStatus = TransactionStatus.NORMAL,
+            transactionType = TransactionType.DEBIT
         )
     }
 
@@ -151,8 +153,18 @@ object NotificationParser {
         }
     }
 
+    private fun extractUtr(combined: String): String? {
+        return UTR_REGEX.find(combined)?.let { match ->
+            match.groupValues[1].ifEmpty { match.groupValues[2] }
+        }?.takeIf { it.isNotBlank() }
+    }
+
     private val CREDIT_SIGNAL_REGEX = Regex(
-        """(?i)\b(?:credited\s+to\s+(?:your|a/c|acct|account)|credited\s+(?:with|by)\s+(?:rs\.?|inr|₹)|deposited\s+(?:in|to)|received\s+(?:rs\.?|inr|₹|[0-9]))\b"""
+        """(?i)\b(?:credited\s+(?:to|in|into|with|by)|has\s+been\s+credited|is\s+credited|credited\s+(?:rs\.?|inr|₹)|deposited\s+(?:in|into|to)|received\s+(?:from|in|rs\.?|inr|₹|[0-9])|payment\s+(?:of\s+(?:rs\.?|inr|₹)?\s*[0-9.,]+\s+)?received|sent\s+you|paid\s+you|transferred\s+to\s+(?:your|a/c|acct|account)|added\s+to\s+(?:your|a/c|acct|account))\b"""
+    )
+
+    private val DIRECT_CREDIT_REGEX = Regex(
+        """(?i)\b(?:credited|deposited|sent\s+you|paid\s+you)\b"""
     )
 
     fun parseCredit(
@@ -162,7 +174,6 @@ object NotificationParser {
         bigText: String?,
         postTimeMs: Long
     ): ParsedTransaction? {
-        if (!PackageWhitelist.isAllowed(packageName)) return null
         val combined = listOfNotNull(title, text, bigText)
             .map { it.trim() }
             .filter { it.isNotEmpty() }
@@ -184,7 +195,9 @@ object NotificationParser {
 
     private fun parseCreditBody(combined: String, timestampMs: Long): ParsedTransaction? {
         if (combined.isBlank()) return null
+        if (USER_ACCOUNT_DEBIT_REGEX.containsMatchIn(combined)) return null
         if (!CREDIT_SIGNAL_REGEX.containsMatchIn(combined)) return null
+        if (!DIRECT_CREDIT_REGEX.containsMatchIn(combined) && !PAYMENT_CONTEXT_REGEX.containsMatchIn(combined)) return null
         if (Regex("""(?i)\b(?:otp|one\s+time\s+password|verification\s+code|requesting|collect\s+request|failed|declined|unsuccessful)\b""").containsMatchIn(combined)) {
             return null
         }
@@ -199,10 +212,11 @@ object NotificationParser {
         return ParsedTransaction(
             amountPaise = amountPaise,
             merchantRaw = "Money Credited",
-            utr = null,
+            utr = extractUtr(combined),
             spentAtMs = timestampMs,
             source = TransactionSource.NOTIFICATION,
-            transactionStatus = TransactionStatus.NORMAL
+            transactionStatus = TransactionStatus.NORMAL,
+            transactionType = TransactionType.CREDIT
         )
     }
 }

@@ -19,7 +19,7 @@ import com.roastspend.app.data.local.entity.TransactionEntity
         MerchantMappingEntity::class,
         RoastLogEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -34,10 +34,13 @@ abstract class AppDatabase : RoomDatabase() {
          * Explicit migration registry. Never use fallbackToDestructiveMigration().
          * Add MIGRATION_1_2, MIGRATION_2_3, etc. here whenever schema version increments.
          */
-        val ALL_MIGRATIONS: Array<Migration> = arrayOf(
-            // Placeholder example for future v1 -> v2 schema updates:
-            // object : Migration(1, 2) { override fun migrate(db: SupportSQLiteDatabase) { ... } }
-        )
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE transactions ADD COLUMN transactionType TEXT NOT NULL DEFAULT 'DEBIT'")
+            }
+        }
+
+        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2)
 
         fun build(context: Context): AppDatabase {
             return Room.databaseBuilder(

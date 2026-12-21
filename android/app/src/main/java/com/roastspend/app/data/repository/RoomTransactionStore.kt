@@ -7,6 +7,7 @@ import com.roastspend.app.domain.dedup.TransactionRecord
 import com.roastspend.app.domain.dedup.TransactionStore
 import com.roastspend.app.domain.parser.TransactionSource
 import com.roastspend.app.domain.parser.TransactionStatus
+import com.roastspend.app.domain.parser.TransactionType
 import java.time.Instant
 import java.time.ZoneId
 
@@ -46,6 +47,7 @@ class RoomTransactionStore(
             category = category,
             source = TransactionSource.valueOf(source),
             transactionStatus = TransactionStatus.valueOf(transactionStatus),
+            transactionType = TransactionType.valueOf(transactionType),
             utr = utr,
             spentAtMs = spentAtMs,
             updatedAtMs = updatedAtMs,
@@ -64,6 +66,7 @@ class RoomTransactionStore(
             category = category,
             source = source.name,
             transactionStatus = transactionStatus.name,
+            transactionType = transactionType.name,
             timeBucket = classifyTimeBucket(spentAtMs),
             utr = utr,
             spentAtMs = spentAtMs,

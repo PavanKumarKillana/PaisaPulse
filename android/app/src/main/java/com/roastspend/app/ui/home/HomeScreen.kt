@@ -369,16 +369,16 @@ fun HomeScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(tx.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             Text(
-                                "${tx.category.replace("_", " ")} • ${tx.timeBucket} • Tap to edit",
+                                "${tx.transactionType} • ${tx.category.replace("_", " ")} • ${tx.timeBucket} • Tap to edit",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         Text(
-                            text = "₹${tx.amountPaise / 100L}",
+                            text = if (tx.transactionType == "CREDIT") "+₹${tx.amountPaise / 100L}" else "−₹${tx.amountPaise / 100L}",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
+                            color = if (tx.transactionType == "CREDIT") MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary
                         )
                     }
                 }

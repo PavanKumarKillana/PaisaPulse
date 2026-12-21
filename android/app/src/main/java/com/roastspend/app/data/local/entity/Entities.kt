@@ -28,7 +28,8 @@ data class TransactionEntity(
     val spentAtMs: Long,
     val updatedAtMs: Long = System.currentTimeMillis(),
     val syncedAtMs: Long? = null,
-    val deleted: Boolean = false        // Offline deletion tombstone
+    val deleted: Boolean = false,       // Offline deletion tombstone
+    val transactionType: String = "DEBIT" // DEBIT | CREDIT
 )
 
 @Entity(tableName = "merchant_mappings")

@@ -6,7 +6,7 @@ import android.content.Intent
 import android.provider.Telephony
 import com.roastspend.app.RoastSpendApp
 import com.roastspend.app.domain.dedup.DedupResult
-import com.roastspend.app.domain.parser.NotificationParser
+import com.roastspend.app.domain.parser.BankSmsAdapter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -40,9 +40,9 @@ class BankSmsBroadcastReceiver : BroadcastReceiver() {
             return
         }
 
-        val parsedDebit = NotificationParser.parseSmsDebit(sender, body, timestampMs)
-        val parsedCredit = if (parsedDebit == null) {
-            NotificationParser.parseSmsCredit(sender, body, timestampMs)
+        val parsedCredit = BankSmsAdapter.parseCredit(sender, body, timestampMs)
+        val parsedDebit = if (parsedCredit == null) {
+            BankSmsAdapter.parseDebit(sender, body, timestampMs)
         } else {
             null
         }
@@ -73,7 +73,7 @@ class BankSmsBroadcastReceiver : BroadcastReceiver() {
                         timestampMs = timestampMs
                     )
                 } else if (parsedCredit != null) {
-                    app.container.spendRepository.onMoneyCredited(parsedCredit.amountPaise)
+                    app.container.spendRepository.onMoneyCredited(parsedCredit)
                     DetectionDiagnostics.reportBankSms(
                         eventReceived = true,
                         detailsAvailable = true,

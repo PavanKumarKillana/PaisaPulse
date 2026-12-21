@@ -5,12 +5,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 enum class DiagnosticStatus(val label: String) {
-    WORKING("Working"),
-    PERMISSION_REQUIRED("Permission required"),
-    NO_EVENT_RECEIVED("No event received"),
-    DETAILS_UNAVAILABLE("Details unavailable"),
-    UNSUPPORTED_FORMAT("Unsupported format"),
-    TRANSACTION_SAVED("Transaction saved")
+    WORKING("Ready"),
+    PERMISSION_REQUIRED("Allow access"),
+    NO_EVENT_RECEIVED("Waiting for an alert"),
+    DETAILS_UNAVAILABLE("Alert details hidden"),
+    UNSUPPORTED_FORMAT("Could not recognize alert"),
+    TRANSACTION_SAVED("Payment added")
 }
 
 data class ChannelDiagnostic(

@@ -6,8 +6,7 @@ import android.service.notification.StatusBarNotification
 import android.util.Log
 import com.roastspend.app.RoastSpendApp
 import com.roastspend.app.domain.dedup.DedupResult
-import com.roastspend.app.domain.parser.NotificationParser
-import com.roastspend.app.domain.parser.PackageWhitelist
+import com.roastspend.app.domain.parser.UpiNotificationAdapter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -21,8 +20,6 @@ class UpiNotificationListenerService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn == null) return
         val packageName = sbn.packageName ?: return
-        if (!PackageWhitelist.isAllowed(packageName)) return
-
         val notification = sbn.notification ?: return
         if (shouldIgnoreFlags(notification.flags)) return
 
@@ -33,7 +30,31 @@ class UpiNotificationListenerService : NotificationListenerService() {
 
         if (title.isNullOrBlank() && text.isNullOrBlank() && bigText.isNullOrBlank()) return
 
-        val parsed = NotificationParser.parse(
+        val app = applicationContext as? RoastSpendApp ?: return
+        val credit = UpiNotificationAdapter.parseCredit(
+            packageName = packageName,
+            title = title,
+            text = text,
+            bigText = bigText,
+            postTimeMs = sbn.postTime
+        )
+        if (credit != null) {
+            serviceScope.launch {
+                runCatching { app.container.spendRepository.onMoneyCredited(credit) }
+                    .onSuccess {
+                        DetectionDiagnostics.reportUpi(
+                            eventReceived = true,
+                            detailsAvailable = true,
+                            transactionRecognized = true,
+                            status = DiagnosticStatus.TRANSACTION_SAVED,
+                            timestampMs = sbn.postTime
+                        )
+                    }
+            }
+            return
+        }
+
+        val parsed = UpiNotificationAdapter.parseDebit(
             packageName = packageName,
             title = title,
             text = text,
@@ -41,30 +62,7 @@ class UpiNotificationListenerService : NotificationListenerService() {
             postTimeMs = sbn.postTime
         )
 
-        val app = applicationContext as? RoastSpendApp ?: return
         if (parsed == null) {
-            val credit = NotificationParser.parseCredit(
-                packageName = packageName,
-                title = title,
-                text = text,
-                bigText = bigText,
-                postTimeMs = sbn.postTime
-            )
-            if (credit != null) {
-                serviceScope.launch {
-                    runCatching { app.container.spendRepository.onMoneyCredited(credit.amountPaise) }
-                        .onSuccess {
-                            DetectionDiagnostics.reportUpi(
-                                eventReceived = true,
-                                detailsAvailable = true,
-                                transactionRecognized = true,
-                                status = DiagnosticStatus.TRANSACTION_SAVED,
-                                timestampMs = sbn.postTime
-                            )
-                        }
-                }
-                return
-            }
             if (isRedactedUpiNotification(packageName, title, text, bigText)) {
                 DetectionDiagnostics.reportUpi(
                     eventReceived = true,

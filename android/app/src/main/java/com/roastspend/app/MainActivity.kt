@@ -3,6 +3,7 @@ package com.roastspend.app
 import android.Manifest
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -26,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -45,6 +47,7 @@ import com.roastspend.app.domain.parser.TransactionSource
 import com.roastspend.app.service.NotificationListenerHealth
 import com.roastspend.app.ui.home.HomeScreen
 import com.roastspend.app.ui.insights.InsightsScreen
+import com.roastspend.app.ui.insights.AskPaisaPulseScreen
 import com.roastspend.app.ui.onboarding.OnboardingScreen
 import com.roastspend.app.ui.onboarding.SetupTestScreen
 import com.roastspend.app.ui.settings.SettingsScreen
@@ -89,6 +92,7 @@ class MainActivity : ComponentActivity() {
                     mutableStateOf(NotificationListenerHealth.hasReceiveSmsPermission(this))
                 }
                 var showSetupTest by remember { mutableStateOf(false) }
+                BackHandler(enabled = showSetupTest) { showSetupTest = false }
                 val smsLauncher = rememberLauncherForActivityResult(
                     contract = ActivityResultContracts.RequestPermission()
                 ) { granted ->
@@ -148,7 +152,8 @@ class MainActivity : ComponentActivity() {
                         }
                     )
                 } else {
-                    var selectedTab by remember { mutableIntStateOf(0) }
+                    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+                    BackHandler(enabled = selectedTab != 0) { selectedTab = 0 }
                     val startOfDayMs = remember {
                         LocalDate.now(ZoneId.systemDefault())
                             .atStartOfDay(ZoneId.systemDefault())
@@ -188,12 +193,18 @@ class MainActivity : ComponentActivity() {
                                 NavigationBarItem(
                                     selected = selectedTab == 1,
                                     onClick = { selectedTab = 1 },
-                                    icon = { Icon(Icons.Rounded.Info, contentDescription = "Insights") },
-                                    label = { Text("Insights") }
+                                    icon = { Icon(Icons.Rounded.Info, contentDescription = "Spending") },
+                                    label = { Text("Spending") }
                                 )
                                 NavigationBarItem(
                                     selected = selectedTab == 2,
                                     onClick = { selectedTab = 2 },
+                                    icon = { Text("?", style = MaterialTheme.typography.titleMedium) },
+                                    label = { Text("Ask") }
+                                )
+                                NavigationBarItem(
+                                    selected = selectedTab == 3,
+                                    onClick = { selectedTab = 3 },
                                     icon = { Icon(Icons.Rounded.Settings, contentDescription = "Settings") },
                                     label = { Text("Settings") }
                                 )
@@ -221,10 +232,12 @@ class MainActivity : ComponentActivity() {
                                         container.spendRepository.updateTransactionMapping(txId, raw, newLabel, newCat)
                                     }
                                 )
-                                1 -> InsightsScreen(recentTransactions = recentTransactions, prefs = prefs)
+                                1 -> InsightsScreen(recentTransactions = recentTransactions, prefs = prefs, transactionDao = container.database.transactionDao())
+                                2 -> AskPaisaPulseScreen(recentTransactions = recentTransactions, prefs = prefs)
                                 else -> SettingsScreen(
                                     prefs = prefs,
                                     listenerEnabled = listenerEnabled,
+                                    smsPermissionGranted = smsPermissionGranted,
                                     cloudConfigured = container.cloudSyncGateway.isConfigured,
                                     updateUiState = updateUiState,
                                     onCheckForUpdates = {

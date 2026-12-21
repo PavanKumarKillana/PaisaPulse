@@ -142,12 +142,13 @@ class NotificationIngestionTest {
     }
 
     @Test
-    fun `rejects non-whitelisted packages ongoing flags and malformed notifications`() {
+    fun `accepts evidenced unknown payment notification and rejects non-payment notification`() {
         assertTrue(UpiNotificationListenerService.shouldIgnoreFlags(Notification.FLAG_ONGOING_EVENT))
         assertTrue(UpiNotificationListenerService.shouldIgnoreFlags(Notification.FLAG_GROUP_SUMMARY))
         assertFalse(UpiNotificationListenerService.shouldIgnoreFlags(0))
 
-        assertNull(NotificationParser.parse("com.whatsapp", "Paid ₹100 to Tea", null, null, 1L))
+        assertNotNull(NotificationParser.parse("com.example.payment", "Payment sent", "Paid ₹100 to Tea", null, 1L))
+        assertNull(NotificationParser.parse("com.example.app", "Special offer", "₹100 cashback", null, 1L))
         assertNull(NotificationParser.parse("com.phonepe.app", null, "", "   ", 1L))
         assertNull(NotificationParser.parse("com.phonepe.app", "Payment", "Paid ₹0 to Nobody", null, 1L))
     }

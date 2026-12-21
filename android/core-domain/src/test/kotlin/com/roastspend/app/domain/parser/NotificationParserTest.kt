@@ -6,6 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
+import com.roastspend.app.domain.parser.TransactionType
 
 @Serializable
 private data class NotificationFixture(
@@ -170,11 +171,15 @@ class NotificationParserTest {
     }
 
     @Test
-    fun `rejects credits OTPs collect requests and non-whitelisted packages`() {
+    fun `rejects credits OTPs collect requests and accepts evidenced unknown payment app`() {
         assertNull(NotificationParser.parse("com.google.android.apps.messaging", null, "Rs.500.00 credited to your A/C XX1234", null, 1L))
         assertNull(NotificationParser.parse("com.google.android.apps.messaging", null, "Your OTP for UPI is 482910", null, 1L))
         assertNull(NotificationParser.parse("com.phonepe.app", null, "Ramesh is requesting ₹200", null, 1L))
-        assertNull(NotificationParser.parse("com.whatsapp", null, "Paid ₹100 to Tea", null, 1L))
+        val unknownPaymentApp = NotificationParser.parse("com.example.upi", "Payment sent", "Paid ₹100 to Tea", null, 1L)
+        assertNotNull(unknownPaymentApp)
+        assertEquals(10_000L, unknownPaymentApp!!.amountPaise)
+        assertNull(NotificationParser.parse("com.example.app", "Offer", "₹100 cashback available", null, 1L))
+        assertNull(NotificationParser.parse("com.example.app", "Balance", "₹100", null, 1L))
     }
 
     @Test
@@ -203,6 +208,7 @@ class NotificationParserTest {
         )
         assertNotNull(c1)
         assertEquals(50_000L, c1!!.amountPaise)
+        assertEquals(TransactionType.CREDIT, c1.transactionType)
 
         val c2 = NotificationParser.parseCredit(
             "com.phonepe.app",
@@ -212,6 +218,7 @@ class NotificationParserTest {
             2000L
         )
         assertNotNull(c2)
+        assertEquals(TransactionType.CREDIT, c2!!.transactionType)
         assertEquals(25_000L, c2!!.amountPaise)
     }
 
@@ -263,5 +270,94 @@ class NotificationParserTest {
                 1000L
             )
         )
+    }
+
+    @Test
+    fun `credit notifications are never misclassified as debits`() {
+        val creditCases = listOf(
+            "Ramesh sent you ₹500",
+            "Payment of Rs.500 received via PhonePe",
+            "Dear Customer, A/c X1234 is credited by Rs.500.00",
+            "Rs 500.00 credited in your A/C XX1234"
+        )
+        creditCases.forEach { msg ->
+            assertNull("Debit parser must reject credit: $msg", NotificationParser.parse("com.phonepe.app", null, msg, null, 1000L))
+            assertNotNull("Credit parser must accept credit: $msg", NotificationParser.parseCredit("com.phonepe.app", null, msg, null, 1000L))
+            assertNull("SMS debit parser must reject credit: $msg", NotificationParser.parseSmsDebit("VM-HDFCBK", msg, 1000L))
+            assertNotNull("SMS credit parser must accept credit: $msg", NotificationParser.parseSmsCredit("VM-HDFCBK", msg, 1000L))
+        }
+
+        // ICICI debit with "; Uber India credited." must still be DEBIT, not credit
+        val iciciDebit = "ICICI Bank Acct XX567 debited for Rs 350.00 on 18-Dec-26; Uber India credited. UPI:435218903344"
+        assertNull(NotificationParser.parseSmsCredit("JM-ICICIB", iciciDebit, 1000L))
+        assertNotNull(NotificationParser.parseSmsDebit("JM-ICICIB", iciciDebit, 1000L))
+    }
+
+    @Test
+    fun `credit UTR is retained to merge same payment from UPI and bank SMS`() {
+        val notification = NotificationParser.parseCredit(
+            "com.phonepe.app", "Payment received", "₹1,200.00 from Ramesh. UPI Ref No 123456789012", null, 1000L
+        )
+        val sms = NotificationParser.parseSmsCredit(
+            "VM-HDFCBK", "Your A/C XX1234 credited with INR 1,200.00. UTR 123456789012", 1500L
+        )
+
+        assertNotNull(notification)
+        assertNotNull(sms)
+        assertEquals(TransactionType.CREDIT, notification!!.transactionType)
+        assertEquals(120_000L, notification.amountPaise)
+        assertEquals(notification.amountPaise, sms!!.amountPaise)
+        assertEquals("123456789012", notification.utr)
+        assertEquals(notification.utr, sms.utr)
+    }
+
+    @Test
+    fun `outgoing bank wording stays debit and normal unambiguous payments parse`() {
+        val outgoing = NotificationParser.parseSmsDebit(
+            "VM-HDFCBK", "Your A/C XX1234 debited by Rs 325.00 for UPI to Cafe. UTR 123456789013", 1000L
+        )
+        val incoming = NotificationParser.parseSmsCredit(
+            "VM-HDFCBK", "Rs.800.00 received from Anil to your account. Ref 123456789014", 1000L
+        )
+
+        assertNotNull(outgoing)
+        assertEquals(TransactionType.DEBIT, outgoing!!.transactionType)
+        assertNull(NotificationParser.parseSmsCredit("VM-HDFCBK", "Your A/C debited by Rs 325.00", 1000L))
+        assertNotNull(incoming)
+        assertEquals(TransactionType.CREDIT, incoming!!.transactionType)
+        assertNull(NotificationParser.parseSmsDebit("VM-HDFCBK", "Rs.800.00 received from Anil to your account", 1000L))
+    }
+
+    @Test
+    fun `redacted and amount-free credit wording never produces an expense`() {
+        val noAmount = "Payment received"
+        val redacted = "Your A/C credited; amount hidden"
+        assertNull(NotificationParser.parseCredit("com.phonepe.app", null, noAmount, null, 1000L))
+        assertNull(NotificationParser.parse("com.phonepe.app", null, noAmount, null, 1000L))
+        assertNull(NotificationParser.parseSmsCredit("VM-HDFCBK", redacted, 1000L))
+        assertNull(NotificationParser.parseSmsDebit("VM-HDFCBK", redacted, 1000L))
+    }
+
+    @Test
+    fun `source adapters accept evidence without a package allowlist and reject ambiguous text`() {
+        val upi = UpiNotificationAdapter.parseDebit(
+            packageName = "com.example.newpaymentapp",
+            title = "Payment complete",
+            text = "Paid ₹75.00 to Metro Cafe via UPI",
+            bigText = null,
+            postTimeMs = 1000L
+        )
+        val sms = BankSmsAdapter.parseCredit(
+            sender = "VM-UNKNOWNBK",
+            body = "Your A/C credited with INR 400.00. UTR 123456789015",
+            receivedAtMs = 2000L
+        )
+
+        assertNotNull(upi)
+        assertEquals(TransactionType.DEBIT, upi!!.transactionType)
+        assertNotNull(sms)
+        assertEquals(TransactionType.CREDIT, sms!!.transactionType)
+        assertNull(UpiNotificationAdapter.parseDebit("com.example.app", "Message", "Paid ₹75", null, 1000L))
+        assertNull(BankSmsAdapter.parseCredit("VM-UNKNOWNBK", "₹400 received", 2000L))
     }
 }

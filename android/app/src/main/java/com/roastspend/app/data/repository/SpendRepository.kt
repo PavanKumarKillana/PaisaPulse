@@ -10,6 +10,7 @@ import com.roastspend.app.domain.habit.HabitDetector
 import com.roastspend.app.domain.parser.ParsedTransaction
 import com.roastspend.app.domain.parser.TransactionSource
 import com.roastspend.app.domain.parser.TransactionStatus
+import com.roastspend.app.domain.parser.TransactionType
 import com.roastspend.app.domain.roast.RoastBannerNotifier
 import com.roastspend.app.domain.roast.RoastEngine
 import com.roastspend.app.domain.roast.RoastVoiceProvider
@@ -44,16 +45,24 @@ class SpendRepository(
             category = mapping?.category ?: "OTHER",
             source = parsed.source,
             transactionStatus = parsed.transactionStatus,
+            transactionType = parsed.transactionType,
             utr = parsed.utr,
             spentAtMs = parsed.spentAtMs
         )
         val result = dedupEngine.ingest(record)
         if (result is DedupResult.Inserted) {
             if (record.transactionStatus == TransactionStatus.NORMAL) {
-                prefs.adjustApproxBalance(-record.amountPaise)
+                val balanceDelta = if (record.transactionType == TransactionType.CREDIT) {
+                    record.amountPaise
+                } else {
+                    -record.amountPaise
+                }
+                prefs.adjustApproxBalance(balanceDelta)
             }
             onDataChanged?.invoke()
-            evaluateAndDeliverRoast(result.record)
+            if (record.transactionType == TransactionType.DEBIT) {
+                evaluateAndDeliverRoast(result.record)
+            }
         }
         return result
     }
@@ -77,6 +86,7 @@ class SpendRepository(
             category = category,
             source = source,
             transactionStatus = TransactionStatus.NORMAL,
+            transactionType = TransactionType.DEBIT,
             utr = null,
             spentAtMs = spentAtMs
         )
@@ -89,10 +99,13 @@ class SpendRepository(
         return result
     }
 
-    suspend fun onMoneyCredited(amountPaise: Long) {
-        prefs.adjustApproxBalance(amountPaise)
+    suspend fun onMoneyCredited(parsed: ParsedTransaction): DedupResult {
+        require(parsed.transactionType == TransactionType.CREDIT) { "Credit handler requires a CREDIT transaction" }
+        val result = ingestNotification(parsed)
+        if (result !is DedupResult.Inserted) return result
+
         val userPrefs = prefs.prefsFlow.first()
-        val rupees = amountPaise / 100L
+        val rupees = parsed.amountPaise / 100L
         val variant = if ((System.currentTimeMillis() / 1000L) % 2L == 0L) "02" else "01"
         val creditRoast = RoastEngine.evaluate(
             todaySpentPaise = 0L,
@@ -111,6 +124,7 @@ class SpendRepository(
         if (userPrefs.roastNotificationsEnabled) {
             bannerNotifier?.showFallbackBanner(creditRoast, silent = voicePlayed)
         }
+        return result
     }
 
     suspend fun updateTransactionMapping(
@@ -151,6 +165,7 @@ class SpendRepository(
                     category = entity.category,
                     source = TransactionSource.valueOf(entity.source),
                     transactionStatus = TransactionStatus.valueOf(entity.transactionStatus),
+                    transactionType = TransactionType.valueOf(entity.transactionType),
                     utr = entity.utr,
                     spentAtMs = entity.spentAtMs,
                     updatedAtMs = entity.updatedAtMs,

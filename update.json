@@ -1,9 +1,9 @@
 {
-  "versionCode": 2,
-  "versionName": "1.0.2",
+  "versionCode": 4,
+  "versionName": "1.0.4",
   "minSupportedVersionCode": 1,
-  "apkUrl": "https://github.com/PavanKumarKillana/PaisaPulse/releases/download/v1.0.2/app-release.apk",
-  "sha256": "c9d196fea9df1582a0e8198bb069a97f5bf9719107c903c9e814d394b84ae070",
-  "fileSizeBytes": 5470501,
-  "releaseNotes": "- Dual UPI notification & messaging-app-independent Bank SMS tracking\n- Separate UPI & Bank SMS setup + live Detection Setup Test screen\n- Approximate balance tracking & streamlined Settings"
+  "apkUrl": "https://github.com/PavanKumarKillana/PaisaPulse/releases/download/v1.0.4/app-release.apk",
+  "sha256": "19cc6afc9dad374a02fc8d944e901b0e2a1f283418efb5a91842d1f4f64353b4",
+  "fileSizeBytes": 5519868,
+  "releaseNotes": "- Redesigned Spending analytics with Daily and Timing views, charts and historical navigation\n- Added Where Can I Save category and merchant insights with adjustable estimates\n- Added inline answers in Ask PaisaPulse and improved navigation\n- Improved transaction classification, detection setup and notification/SMS deduplication"
 }

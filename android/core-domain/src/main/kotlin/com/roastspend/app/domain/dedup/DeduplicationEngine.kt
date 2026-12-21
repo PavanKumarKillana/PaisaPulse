@@ -2,6 +2,7 @@ package com.roastspend.app.domain.dedup
 
 import com.roastspend.app.domain.parser.TransactionSource
 import com.roastspend.app.domain.parser.TransactionStatus
+import com.roastspend.app.domain.parser.TransactionType
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.UUID
@@ -15,6 +16,7 @@ data class TransactionRecord(
     val category: String,
     val source: TransactionSource,
     val transactionStatus: TransactionStatus = TransactionStatus.NORMAL,
+    val transactionType: TransactionType = TransactionType.UNKNOWN,
     val utr: String? = null,
     val spentAtMs: Long,
     val updatedAtMs: Long = spentAtMs,
@@ -45,12 +47,13 @@ class DeduplicationEngine(
     private val mutex = Mutex()
 
     suspend fun ingest(incoming: TransactionRecord): DedupResult = mutex.withLock {
+        require(incoming.transactionType != TransactionType.UNKNOWN) { "Cannot persist a transaction with unknown direction" }
         store.runInTransaction {
             // 1. Exact UTR match always merges (unless deleted, which store filters out)
             val incomingUtr = incoming.utr?.takeIf { it.isNotBlank() }
             if (incomingUtr != null) {
                 val utrMatch = store.findByUtr(incomingUtr)
-                if (utrMatch != null) {
+                if (utrMatch != null && utrMatch.transactionType == incoming.transactionType) {
                     return@runInTransaction DedupResult.Merged(
                         existingClientTxId = utrMatch.clientTxId,
                         reason = "UTR_MATCH"
@@ -67,6 +70,9 @@ class DeduplicationEngine(
             )
 
             for (existing in candidates) {
+                // A credit and debit can share the same amount and arrive close together.
+                if (incoming.transactionType != existing.transactionType) continue
+
                 // Rule: Different non-null UTRs never merge
                 val existingUtr = existing.utr?.takeIf { it.isNotBlank() }
                 if (incomingUtr != null && existingUtr != null && incomingUtr != existingUtr) {

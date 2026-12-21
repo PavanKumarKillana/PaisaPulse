@@ -71,7 +71,7 @@ fun SetupTestScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Detection Setup Test",
+                text = "Check payment detection",
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold
             )
@@ -81,18 +81,18 @@ fun SetupTestScreen(
         }
 
         Text(
-            text = "Send or receive a small UPI payment or bank alert to verify live detection below. No raw messages are uploaded.",
+            text = "Check the access status below, then make or receive a payment and return here. This screen reports whether PaisaPulse received and recognized a recent alert.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
         DiagnosticChannelCard(
             title = "UPI Notifications",
-            permissionStepLabel = "1. Notification access enabled?",
+            permissionStepLabel = "Notification access",
             permissionGranted = listenerEnabled,
-            eventStepLabel = "2. Payment notification received?",
-            detailsStepLabel = "3. Transaction details available?",
-            savedStepLabel = "4. Transaction recognised and saved?",
+            eventStepLabel = "Payment alert received",
+            detailsStepLabel = "Payment details found",
+            savedStepLabel = "Added to your spending",
             diagnostic = diagnostics.upi,
             overallStatus = upiOverallStatus,
             actionLabel = if (!listenerEnabled) "Open Notification Access" else null,
@@ -107,23 +107,16 @@ fun SetupTestScreen(
 
         DiagnosticChannelCard(
             title = "Bank Transaction SMS",
-            permissionStepLabel = "1. SMS access available and permission granted?",
+            permissionStepLabel = "Bank SMS permission",
             permissionGranted = smsPermissionGranted,
-            eventStepLabel = "2. Bank SMS received?",
-            detailsStepLabel = "3. Transaction details available?",
-            savedStepLabel = "4. Transaction recognised and saved?",
+            eventStepLabel = "Bank message received",
+            detailsStepLabel = "Payment details found",
+            savedStepLabel = "Added to your spending",
             diagnostic = diagnostics.bankSms,
             overallStatus = smsOverallStatus,
             actionLabel = if (!smsPermissionGranted) "Grant SMS Permission" else null,
             onAction = onRequestSmsPermission
         )
-
-        OutlinedButton(
-            onClick = { DetectionDiagnostics.reset() },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Reset Live Test Status")
-        }
 
         Button(
             onClick = onClose,

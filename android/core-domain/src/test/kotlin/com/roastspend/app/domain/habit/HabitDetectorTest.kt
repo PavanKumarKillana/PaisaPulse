@@ -3,6 +3,7 @@ package com.roastspend.app.domain.habit
 import com.roastspend.app.domain.dedup.TransactionRecord
 import com.roastspend.app.domain.parser.TransactionSource
 import com.roastspend.app.domain.parser.TransactionStatus
+import com.roastspend.app.domain.parser.TransactionType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -49,6 +50,7 @@ class HabitDetectorTest {
         category = category,
         source = TransactionSource.NOTIFICATION,
         transactionStatus = status,
+        transactionType = TransactionType.DEBIT,
         spentAtMs = epochMs(2026, 12, day, hour),
         deleted = deleted
     )
