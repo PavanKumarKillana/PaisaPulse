@@ -20,37 +20,37 @@ Screenshots will be added after real release screens are captured. No sample or 
 
 ![PaisaPulse Home Dashboard screenshot placeholder](docs/screenshots/home.png)
 
-*Home Dashboard â€” daily spending summary, recent activity, and quick actions.*
+*Home Dashboard  daily spending summary, recent activity, and quick actions.*
 
 ### Daily Spending
 
-![PaisaPulse Daily Spending screenshot placeholder](docs/screenshots/daily-spending.png)
+![PaisaPulse Daily Spending screenshot placeholder](docs/screenshots/daily-spending.jpeg)
 
-*Daily Spending â€” period totals, day-by-day chart, category breakdown, and selected-day transactions.*
+*Daily Spending  period totals, day-by-day chart, category breakdown, and selected-day transactions.*
 
 ### Spending Timings
 
-![PaisaPulse Spending Timings screenshot placeholder](docs/screenshots/spending-timings.png)
+![PaisaPulse Spending Timings screenshot placeholder](docs/screenshots/spending-timings.jpeg)
 
-*Spending Timings â€” hourly chart and morning, afternoon, evening, and night summaries.*
+*Spending Timings  hourly chart and morning, afternoon, evening, and night summaries.*
 
 ### Where Can I Save?
 
-![PaisaPulse Where Can I Save screenshot placeholder](docs/screenshots/where-can-i-save.png)
+![PaisaPulse Where Can I Save screenshot placeholder](docs/screenshots/where-can-i-save.jpeg)
 
-*Where Can I Save? â€” actual category and merchant spending alongside adjustable savings estimates.*
+*Where Can I Save?  actual category and merchant spending alongside adjustable savings estimates.*
 
 ### Ask PaisaPulse
 
-![PaisaPulse Ask PaisaPulse screenshot placeholder](docs/screenshots/ask-paisapulse.png)
+![PaisaPulse Ask PaisaPulse screenshot placeholder](docs/screenshots/ask-paisapulse.jpeg)
 
-*Ask PaisaPulse â€” suggested spending questions with answers grouped under each question.*
+*Ask PaisaPulse  suggested spending questions with answers grouped under each question.*
 
 ### Settings
 
-![PaisaPulse Settings screenshot placeholder](docs/screenshots/settings.png)
+![PaisaPulse Settings screenshot placeholder](docs/screenshots/settings.jpeg)
 
-*Settings â€” detection status, alerts, appearance, account options, and app updates.*
+*Settings  detection status, alerts, appearance, account options, and app updates.*
 
 ## Install or update
 
