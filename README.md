@@ -1,4 +1,4 @@
-[# PaisaPulse
+# PaisaPulse
 
 **Habit-Aware UPI Expense Tracker & Regional Voice Roast App (Android)**
 
