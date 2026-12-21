@@ -1,64 +1,117 @@
-# PaisaPulse
+# PaisaPulse for Android
 
-**Habit-Aware UPI Expense Tracker & Regional Voice Roast App (Android)**
+Track everyday spending from payment alerts, review where and when money goes, and get practical insights in one place. PaisaPulse keeps its transaction database on your phone and can optionally sync transaction records to the configured cloud account.
 
-PaisaPulse automatically detects everyday UPI and bank debit alerts locally on your phone, tracks recurring spending habits, updates a live home-screen budget widget, and delivers witty Telugu/Tenglish voice & text reactions to keep your daily spending in check—without screenshots, bank logins, or ads.
+## Features
 
----
-
-## Main Features
-
-- **Automatic UPI & Bank SMS Detection:** Uses Android's `NotificationListenerService` to detect payment alerts from PhonePe, Google Pay, Paytm, BHIM, and bank SMS in Google/Samsung Messages, with `±2 min` & UTR deduplication so dual alerts never double-count.
-- **Contextual Roast Engine & Voice Personalities:** Choose between **Dramatic Telugu**, **Sarcastic Buddy**, and **Strict Coach** personalities, plus **Frustrated** (default) or **Normal** voice modes powered by 18 bundled real-voice Telugu/Tenglish clips (with silent/DND & quiet-hours banner fallbacks).
-- **Home-Screen Mood Widget (Jetpack Glance):** `4x2` and `4x1` responsive widget showing remaining daily budget, mood state (`CHILL`, `WATCH OUT`, `DANGER`, `BUSTED`), live roast line, 1-tap preset chips, and `+` Quick Add.
-- **Spending Insights & 7-Day Trend:** 30-day budget progress, 7-day daily bar chart, top 3 categories, recurring 14-day habit detection, and actionable cut-down tips.
-- **Offline-First + Optional Cloud Backup:** Works 100% offline with Room SQLite; syncs idempotently to Supabase (Anonymous Auth + optional Google account linking) with in-app + Edge Function account deletion.
-- **System / Light / Dark Theme:** User-selectable appearance in Settings.
-
----
+- **Automatic payment detection:** Reads new notifications that Android makes available to its notification listener and incoming bank transaction SMS broadcasts. Parsing uses recognizable payment wording and does not require a fixed UPI-app allowlist. Detection cannot recover details hidden by Android or the payment app.
+- **Credits and debits:** Separates money received from money spent. Unknown or ambiguous messages are not counted as spending.
+- **Duplicate reduction:** Notification and SMS entries are matched using a UTR when available or transaction details and a time window. Matching reduces duplicates but cannot guarantee deduplication when sources provide different information.
+- **Spending analytics:** Daily 7-day and 30-day charts, historical date navigation, category breakdowns, hourly timing charts, weekly patterns, and category/merchant reduction estimates based on recorded spending. Estimated savings are separate from actual spending.
+- **Ask PaisaPulse:** Suggested and manual questions receive deterministic answers based on recorded transactions. Answers work offline; no paid generative AI service is used.
+- **Home tools:** Daily spend overview, home-screen widget, quick-add tile, spend alerts, and settings for detection, appearance, and updates.
+- **Optional cloud backup:** If cloud sync is configured and enabled, transaction records can be synced through Supabase. Core transaction tracking and Ask PaisaPulse calculations work locally.
 
 ## Screenshots
 
-> *Screenshots will be added here after capturing final release frames.*
+Screenshots will be added after real release screens are captured. No sample or stock images are used.
 
-| Home & Voice Insight | 7-Day Insights | Home-Screen Widget | Settings |
-| :---: | :---: | :---: | :---: |
-| *Placeholder* | *Placeholder* | *Placeholder* | *Placeholder* |
+### Home Dashboard
 
----
+![PaisaPulse Home Dashboard screenshot placeholder](docs/screenshots/home.png)
 
-## Technology Stack
+*Home Dashboard â€” daily spending summary, recent activity, and quick actions.*
 
-- **Android:** Kotlin, Jetpack Compose (Material 3), Jetpack Glance, Room (SQLite, `exportSchema = true`), DataStore Preferences, WorkManager, Android Credential Manager.
-- **Domain Module:** Pure Kotlin `:core-domain` (unit-tested parser, deduplication, 14-day habit detector, and roast engine).
-- **Cloud Backend (Optional):** Supabase (PostgreSQL, Anonymous Auth, Google OAuth Linking, Row Level Security, `SECURITY DEFINER` timestamp-guarded RPC, Deno Edge Function for account deletion).
+### Daily Spending
 
----
+![PaisaPulse Daily Spending screenshot placeholder](docs/screenshots/daily-spending.png)
 
-## Installation Instructions (APK)
+*Daily Spending â€” period totals, day-by-day chart, category breakdown, and selected-day transactions.*
 
-1. Download the signed release APK (`app-release.apk`) from the **GitHub Releases** page.
-2. Open the APK on your Android phone (Android 8.0+ / API 26+) and allow installation from your browser/files app.
-3. **Android 13+ Sideload Note (Notification Access):**
-   - When enabling **UPI Notification Access** during onboarding, if the toggle is greyed out as a *"Restricted setting"*:
-   - Open Android **Settings → Apps → PaisaPulse → ⋮ (top-right menu) → Allow restricted settings**, then return and enable Notification Access.
-4. *(Optional)* Add the **PaisaPulse** widget from your launcher's Widgets menu, and add the **Quick Add Spend** tile to your Quick Settings shade.
+### Spending Timings
 
----
+![PaisaPulse Spending Timings screenshot placeholder](docs/screenshots/spending-timings.png)
 
-## Permissions & Privacy
+*Spending Timings â€” hourly chart and morning, afternoon, evening, and night summaries.*
 
-- **Notification Access (`BIND_NOTIFICATION_LISTENER_SERVICE`):** Reads payment notifications **locally** from supported UPI/messaging apps.
-- **Notifications (`POST_NOTIFICATIONS`, Android 13+):** Displays heads-up spend alerts and fallback banners when voice is muted or during quiet hours.
-- **Internet (`INTERNET`):** Used only for optional Supabase cloud backup and Google account linking.
-- **Zero Restricted Permissions:** PaisaPulse does **not** use `READ_SMS`, `AccessibilityService`, `MediaProjection`, screenshots, ads, or analytics SDKs.
-- **Data Minimization:** Raw notification text, phone numbers, account numbers, and UTRs are **never** uploaded to the cloud. VPA phone numbers are masked locally (`******1234@upi`).
+### Where Can I Save?
 
----
+![PaisaPulse Where Can I Save screenshot placeholder](docs/screenshots/where-can-i-save.png)
 
-## Known Limitations & Feedback
+*Where Can I Save? â€” actual category and merchant spending alongside adjustable savings estimates.*
 
-- **App Lock / Hidden Notifications:** If Android hides notification content (*"Notification from PhonePe"*), PaisaPulse cannot read the amount automatically and instead shows a 1-tap prompt to log it manually.
-- **Voice Language:** V1 bundled voice clips are in Telugu/Tenglish.
-- **Feedback & Issues:** Open an issue on [GitHub Issues](https://github.com/PavanKumarKillana/payment-track/issues).
-(https://github.com/PavanKumarKillana/PaisaPulse)
+### Ask PaisaPulse
+
+![PaisaPulse Ask PaisaPulse screenshot placeholder](docs/screenshots/ask-paisapulse.png)
+
+*Ask PaisaPulse â€” suggested spending questions with answers grouped under each question.*
+
+### Settings
+
+![PaisaPulse Settings screenshot placeholder](docs/screenshots/settings.png)
+
+*Settings â€” detection status, alerts, appearance, account options, and app updates.*
+
+## Install or update
+
+1. Download [`app-release.apk`](https://github.com/PavanKumarKillana/PaisaPulse/releases/latest) from the latest release.
+2. Open the APK from the browser or file manager and follow Androidâ€™s install prompts. Android may ask you to allow installs from that source.
+3. To update an existing PaisaPulse installation, install the release APK over the existing app. The package ID and release signing certificate are retained across releases.
+4. In PaisaPulse, open **Settings â†’ App Updates â†’ Check for Updates** to check GitHub Releases. Before installing an update, the app checks the published size and SHA-256 metadata. You can also download from the [release page](https://github.com/PavanKumarKillana/PaisaPulse/releases).
+5. Enable Notification access and, if desired, SMS detection using the controls in onboarding or Settings. Android may use different Settings labels by version and device.
+
+## Play Protect notice
+
+Some users may see a Google Play Protect warning when installing the GitHub-distributed APK. Googleâ€™s exact detection reason for PaisaPulse is unknown; this notice does not claim that a warning is definitely a false positive or that it is definitely caused by permissions. Comparing the v1.0.4 and v1.0.5 APKs found no new permissions and no functional DEX changes: the manifest and DEX differences were version metadata/strings, with a generated baseline profile also differing. That comparison does not reveal Googleâ€™s detection reason. Review the release page and published APK checksum, and follow the Play Protect information shown by Android. Do not disable Play Protect to install PaisaPulse.
+
+## Permissions and special access
+
+| Access | Why PaisaPulse uses it |
+| --- | --- |
+| **Notification access** (`BIND_NOTIFICATION_LISTENER_SERVICE`) | Android lets the listener receive newly posted notifications. PaisaPulse reads available title/text fields to look for recognizable payment transactions. Hidden notification content is not inferred. |
+| **Receive SMS** (`RECEIVE_SMS`) | Receives new incoming SMS broadcasts so bank transaction messages can be parsed. The app does not declare `READ_SMS` and does not scan SMS history. |
+| **Post notifications** (`POST_NOTIFICATIONS`) | Shows spending alerts and update/detection feedback where allowed by Android. |
+| **Internet** (`INTERNET`) | Checks GitHub Releases and downloads release metadata/APKs. It is also used for optional Supabase sync and account-linking features when configured. |
+| **Install packages** (`REQUEST_INSTALL_PACKAGES`) | Supports the in-app APK update flow: the app checks whether Android allows it to request an install and then opens the system package installer. Android requires user approval for this source. |
+| **WorkManager support** (`WAKE_LOCK`, `ACCESS_NETWORK_STATE`, `RECEIVE_BOOT_COMPLETED`, `FOREGROUND_SERVICE`) | Added by the AndroidX WorkManager dependency for scheduled work and network constraints. |
+
+The release also contains AndroidXâ€™s app-specific dynamic receiver permission. It is not a user-granted permission. PaisaPulse does not request `READ_SMS`, contacts, call logs, location, camera, microphone, or accessibility access in its app manifest.
+
+## Privacy and network behavior
+
+- Notification and SMS text is read for local parsing. The raw notification/SMS body and UTR are not fields in the transaction sync payload.
+- Transactions are stored in the local Room database. If Supabase sync is configured and activated, the sync payload includes client transaction ID, amount, category, **label** (which may identify a merchant or user-entered text), time bucket, source, status, spent/updated timestamps, and deleted state. Do not treat the label as anonymous. The payload does not include `merchantRaw` or UTR.
+- Google account linking sends authentication information through the configured Supabase auth flow. Cloud/account features require network access; local transaction capture and deterministic Ask PaisaPulse answers do not require cloud sync.
+- The update checker contacts the GitHub Releases API and downloads `update.json`; when the user chooses an update, it downloads the APK and validates the declared size and SHA-256 before opening Androidâ€™s installer.
+- No ads or app analytics SDK is declared in the applicationâ€™s direct dependencies. Android, Google Play Protect, GitHub, and the configured Supabase service have their own network and privacy behavior.
+
+## Troubleshooting and FAQ
+
+### UPI payments are missing
+
+Check **Settings â†’ Detection Setup** and enable Notification access. Some apps hide amounts or payment details; PaisaPulse cannot infer hidden data. Use the detection test after a new payment and check whether the source app showed readable details.
+
+### Bank SMS transactions are missing
+
+Check the SMS detection status and grant SMS permission if you want this source enabled. Only new incoming SMS broadcasts are processed; existing SMS history is not scanned. Unsupported bank message wording will not be guessed.
+
+### A transaction appears twice
+
+Notification/SMS matching uses UTR when available and a time/amount fallback. If the two sources expose different amounts, references, or times, a duplicate can remain. Review the transaction history and remove or edit the duplicate in the app.
+
+### Why is an amount not in spending totals?
+
+Credits are kept separate from spending. Unknown, invalid, deleted, zero, and negative entries are excluded from spending analytics.
+
+### Does Ask PaisaPulse send questions to an AI service?
+
+No. Its current question answering is deterministic and uses local transaction data.
+
+### Where do I report an issue?
+
+Use [PaisaPulse Issues](https://github.com/PavanKumarKillana/PaisaPulse/issues). Redact personal message text, names, phone/account numbers, UTRs, and other private data before posting.
+
+## Release history
+
+- [PaisaPulse v1.0.5](https://github.com/PavanKumarKillana/PaisaPulse/releases/tag/v1.0.5) â€” corrective update version `1.0.5` / code `5`; includes the v1.0.4 UI with a higher version code so installed v1.0.4 users can detect it.
+- [All PaisaPulse releases](https://github.com/PavanKumarKillana/PaisaPulse/releases)
