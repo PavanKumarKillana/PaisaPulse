@@ -18,7 +18,7 @@ Screenshots will be added after real release screens are captured. No sample or 
 
 ### Home Dashboard
 
-![PaisaPulse Home Dashboard screenshot placeholder](docs/screenshots/home.png)
+![PaisaPulse Home Dashboard screenshot placeholder](docs/screenshots/home.jpeg)
 
 *Home Dashboard  daily spending summary, recent activity, and quick actions.*
 
