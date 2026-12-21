@@ -1,9 +1,9 @@
 {
-  "versionCode": 4,
-  "versionName": "1.0.4",
+  "versionCode": 5,
+  "versionName": "1.0.5",
   "minSupportedVersionCode": 1,
-  "apkUrl": "https://github.com/PavanKumarKillana/PaisaPulse/releases/download/v1.0.4/app-release.apk",
-  "sha256": "19cc6afc9dad374a02fc8d944e901b0e2a1f283418efb5a91842d1f4f64353b4",
+  "apkUrl": "https://github.com/PavanKumarKillana/PaisaPulse/releases/download/v1.0.5/app-release.apk",
+  "sha256": "413b3a244ce8ad319854986050970f9265240dffc122e6e403e14dd02c8c5435",
   "fileSizeBytes": 5519868,
-  "releaseNotes": "- Redesigned Spending analytics with Daily and Timing views, charts and historical navigation\n- Added Where Can I Save category and merchant insights with adjustable estimates\n- Added inline answers in Ask PaisaPulse and improved navigation\n- Improved transaction classification, detection setup and notification/SMS deduplication"
+  "releaseNotes": "- Corrected the Android update version to 1.0.5 (versionCode 5) so installed v1.0.4 builds can detect the update.\n- Preserves the redesigned Spending analytics, Daily and Timing views, Where Can I Save, Ask PaisaPulse answers, and navigation improvements."
 }
